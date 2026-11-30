@@ -12,8 +12,8 @@ Independent software, experiments and creative systems. Each project below links
 
 <a href="https://github.com/mtsk-studio/off-axis-studio">
 <picture>
-  <source media="(max-width: 767px)" type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/off-axis-studio-mobile.avif">
-  <source type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/off-axis-studio-standard.avif">
+  <source media="(max-width: 767px)" type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/off-axis-studio-mobile-rounded.avif">
+  <source type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/off-axis-studio-standard-rounded.avif">
   <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/off-axis-studio-standard.webp" width="100%" alt="Off-Axis Studio - animated Gyro Bloom and standalone off-axis WebGL studies">
 </picture>
 </a>
