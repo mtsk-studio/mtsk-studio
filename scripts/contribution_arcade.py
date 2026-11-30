@@ -173,7 +173,7 @@ def render(snapshot,out):
             draw.ellipse((dock[0]-r,dock[1]-r,dock[0]+r,dock[1]+r),
                          outline=(219,183,255,round(125*dock_strength)),width=2)
         for j in range(13,0,-1):
-            if k<j:continue
+            if k<j or fade<=0:continue
             px,py=positions[k-j]; strength=(14-j)/14*fade
             r=1+1.5*strength
             draw.ellipse((px-r,py-r,px+r,py+r),fill=(213,174,255,round(140*strength)))
@@ -230,7 +230,7 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--user",default="mtsk-studio")
     parser.add_argument("--out",type=Path,required=True)
-    args=parser.parse_args();snapshot=fetch(args.user);snapshot["renderer_version"]=4
+    args=parser.parse_args();snapshot=fetch(args.user);snapshot["renderer_version"]=5
     old=args.out/"calendar.json"
     if old.exists() and (args.out/"contribution-arcade.gif").exists() and json.loads(old.read_text(encoding="utf-8"))==snapshot:
         print("Calendar unchanged; no update needed.")
