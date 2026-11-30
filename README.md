@@ -52,4 +52,4 @@ I build independently, experiment with new technologies, and share selected proj
 
 ---
 
-<img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/arcade-output/contribution-arcade.webp?v=8" width="100%" alt="Animated GitHub contribution calendar, real GitHub contribution data.">
+<img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/arcade-output/contribution-arcade.webp?v=9" width="100%" alt="Animated GitHub contribution calendar, real GitHub contribution data and all-time public contribution total.">

@@ -19,9 +19,12 @@ class Calendar(HTMLParser):
     def handle_endtag(self,tag):
         if tag=="tool-tip":self.tip=None
 
-def fetch(user):
+def fetch(user, year=None):
     if not re.fullmatch(r"[A-Za-z0-9-]{1,39}",user):raise ValueError("Invalid GitHub username")
-    req=urllib.request.Request(f"https://github.com/users/{user}/contributions",headers={"User-Agent":"MTSK-Studio-contribution-arcade/1.0","Accept":"text/html"})
+    url=f"https://github.com/users/{user}/contributions"
+    if year is not None:
+        url+=f"?from={year}-01-01&to={year}-12-31"
+    req=urllib.request.Request(url,headers={"User-Agent":"MTSK-Studio-contribution-arcade/1.0","Accept":"text/html"})
     with urllib.request.urlopen(req,timeout=40) as response:html=response.read(2_000_000).decode("utf-8")
     c=Calendar();c.feed(html)
     if not 350<=len(c.days)<=380:raise ValueError(f"Unexpected calendar size {len(c.days)}")
@@ -40,6 +43,30 @@ def fetch(user):
     dates=[dt.date.fromisoformat(x["date"]) for x in result]
     assert all((b-a).days==1 for a,b in zip(dates,dates[1:]))
     return {"user":user,"days":result}
+
+def fetch_lifetime(user):
+    # Use public contribution data, avoiding private information and double counting.
+    snapshot=fetch(user)
+    req=urllib.request.Request(f"https://api.github.com/users/{user}",
+        headers={"User-Agent":"MTSK-Studio-contribution-arcade/1.0","Accept":"application/vnd.github+json"})
+    with urllib.request.urlopen(req,timeout=30) as response:
+        created=dt.date.fromisoformat(json.load(response)["created_at"][:10])
+    first=dt.date.fromisoformat(snapshot["days"][0]["date"])
+    previous={}
+    for year in range(created.year,first.year+1):
+        begin=max(created,dt.date(year,1,1))
+        end=min(first-dt.timedelta(days=1),dt.date(year,12,31))
+        if begin>end:continue
+        historical=fetch(user,year)["days"]
+        counts={dt.date.fromisoformat(x["date"]):x["count"] for x in historical}
+        expected=[begin+dt.timedelta(days=i) for i in range((end-begin).days+1)]
+        if not all(day in counts for day in expected):
+            raise ValueError(f"Incomplete contribution history for {year}")
+        previous[str(year)]=sum(counts[day] for day in expected)
+    snapshot["historical_contributions"]=previous
+    snapshot["account_created"]=created.isoformat()
+    snapshot["lifetime_contributions"]=sum(previous.values())+sum(x["count"] for x in snapshot["days"])
+    return snapshot
 
 def font(n,bold=False,mono=False):
     names=(["C:/Windows/Fonts/consola.ttf","/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"] if mono else
@@ -76,8 +103,8 @@ def render(snapshot,out):
     assert step>=size+2
     colors=[(38,24,70),(93,39,158),(143,57,218),(190,103,246),(238,182,255)]
     ink=(246,239,255); muted=(203,187,225)
-    total=sum(v["count"] for v in days)
-    d.text((w-55,321),f"{total:,} contributions in the last year",font=font(20),fill=muted,anchor="ra")
+    total=snapshot["lifetime_contributions"]
+    d.text((42,324),f"{total:,} contributions",font=font(21,True),fill=ink,anchor="la")
     coords={}; last_label=-10
     # High-resolution, antialiased circular cells, all backed by authentic daily data.
     dot_cache={}
@@ -98,19 +125,20 @@ def render(snapshot,out):
         d.text((left-24,top+r*ystep+size/2),label,font=font(23),fill=ink,anchor="rm")
     assert len(coords)==len(days)
     dock=(190.,86.)
-    mid_col=cols//2
-    mx,my,_=coords[mid_col,4]
-    stop=(mx,my)
-    exitpoint=(w+115.,111.)
-    # Two joined, gently curved legs; a stationary hold at the middle calendar cell.
-    def pos(u):
-        if u<=.5:
-            t=u*2; a,b=dock,stop
-        else:
-            t=(u-.5)*2; a,b=stop,exitpoint
-        # Smooth vertical slope across the two legs, without extra oscillation.
-        y=t*t*(3-2*t)
-        return (a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*y)
+    exit_x=w+120.
+    entry_x=-120.
+    # A single smooth dip during the uninterrupted outbound flight.
+    # Both endpoints have horizontal tangents.
+    def outbound(u):
+        x=dock[0]+(exit_x-dock[0])*u
+        y=dock[1]+116*math.sin(math.pi*u)**2
+        return x,y
+    # Re-enter from behind the left rim and decelerate smoothly onto the dock.
+    def inbound(u):
+        eased=1-(1-u)**2
+        x=entry_x+(dock[0]-entry_x)*eased
+        y=dock[1]+22*(1-eased)**2
+        return x,y
     # Procedural metallic spacecraft; layered gradients, fins, porthole and exhaust.
     def craft():
         sw,sh=420,260
@@ -141,24 +169,29 @@ def render(snapshot,out):
         return s
     ship=craft()
     delay=40
-    def render_frame(u,engine=True):
+    def render_frame(u,engine=True,pos=outbound,returning=False):
         x,y=pos(u)
         xa,ya=pos(max(0,u-.002)); xb,yb=pos(min(1,u+.002))
         angle=math.degrees(math.atan2(yb-ya,xb-xa))
         light=Image.new("RGBA",(w,h)); l=ImageDraw.Draw(light)
         core=Image.new("RGBA",(w,h)); cdraw=ImageDraw.Draw(core)
         if engine:
-            start=max(0,u-.34)
+            start=max(0,u-(.32 if not returning else .22))
             pts=[pos(start+(u-start)*i/100) for i in range(101)]
             for j in range(1,len(pts)):
                 q=(j/100)**1.4
+                # Drain the exhaust naturally when the rocket has crossed the rim,
+                # and fade it during approach to the dock.
+                if returning:q*=min(1,(1-u)/.20)
+                else:q*=min(1,max(0,(1-u)/.09))
                 seg=[pts[j-1],pts[j]]
                 l.line(seg,fill=(175,32,255,round(215*q)),width=max(1,round(19*q)))
                 cdraw.line(seg,fill=(233,128,255,round(220*q)),width=max(1,round(5*q)))
                 cdraw.line(seg,fill=(255,237,255,round(245*q)),width=max(1,round(2*q)))
             rad=math.radians(angle); ex=x-42*math.cos(rad); ey=y-42*math.sin(rad)
-            l.ellipse((ex-17,ey-17,ex+17,ey+17),fill=(205,58,255,225))
-            cdraw.ellipse((ex-6,ey-6,ex+6,ey+6),fill=(255,228,255,245))
+            thrust=min(1,(1-u)/.20) if returning else 1
+            l.ellipse((ex-17,ey-17,ex+17,ey+17),fill=(205,58,255,round(225*thrust)))
+            cdraw.ellipse((ex-6,ey-6,ex+6,ey+6),fill=(255,228,255,round(245*thrust)))
         im=Image.alpha_composite(base,light.filter(ImageFilter.GaussianBlur(9)))
         im=Image.alpha_composite(im,light.filter(ImageFilter.GaussianBlur(3)))
         im=Image.alpha_composite(im,core)
@@ -169,21 +202,17 @@ def render(snapshot,out):
         im=Image.composite(im,base,inner)
         im.putalpha(card_alpha)
         return im
-    frames=[render_frame(0,False)]; durations=[2500]
-    for k in range(1,151):
-        u=.5*k/150
-        frames.append(render_frame(u)); durations.append(delay)
-    # Hover above a calendar cell for 2.5 seconds. No fake contribution glow.
-    frames.append(render_frame(.5,False)); durations.append(2500)
-    for k in range(1,151):
-        u=.5+.5*k/150
-        frames.append(render_frame(u)); durations.append(delay)
-    # The craft has completely crossed the border before returning to the dock.
-    frames.append(base.copy()); durations.append(160)
+    frames=[render_frame(0,False)]; durations=[4500]
+    for k in range(1,281):
+        frames.append(render_frame(k/280)); durations.append(delay)
+    # The craft is offscreen during the crossover; there is no visible pause.
+    for k in range(1,46):
+        frames.append(render_frame(k/46,pos=inbound,returning=True)); durations.append(delay)
+    # The next loop begins at the same dock position and holds there.
     out.mkdir(parents=True,exist_ok=True)
     path=out/"contribution-arcade.webp"
     print("Encoding lossless native-resolution animation",flush=True)
-    frames[0].save(path,save_all=True,append_images=frames[1:],duration=durations,loop=0,lossless=True,quality=85,method=3)
+    frames[0].save(path,save_all=True,append_images=frames[1:],duration=durations,loop=0,lossless=True,quality=30,method=1)
     with Image.open(path) as check:
         assert check.size==(w,h) and check.info["loop"]==0
         assert check.convert("RGBA").getpixel((0,0))[3]==0
@@ -194,7 +223,7 @@ def render(snapshot,out):
             check.seek(i);check.load()
             dur=check.info["duration"];total_ms+=dur
             if dur>=2400:holds.append(dur)
-        assert total_ms==sum(durations) and len(holds)>=2,(total_ms,holds)
+        assert total_ms==sum(durations) and len(holds)==1 and 4500<=holds[0]<=4540,(total_ms,holds)
         print(f"Published {check.n_frames} encoded frames, {w}x{h}, {total_ms}ms, holds={holds}, {path.stat().st_size} bytes",flush=True)
     (out/"calendar.json").write_text(json.dumps(snapshot,separators=(",",":"),sort_keys=True)+"\n",encoding="utf-8")
     print(f"Rendered {len(days)} real days, {total} contributions",flush=True)
@@ -203,7 +232,7 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--user",default="mtsk-studio")
     parser.add_argument("--out",type=Path,required=True)
-    args=parser.parse_args();snapshot=fetch(args.user);snapshot["renderer_version"]=8
+    args=parser.parse_args();snapshot=fetch_lifetime(args.user);snapshot["renderer_version"]=9
     old=args.out/"calendar.json"
     if old.exists() and (args.out/"contribution-arcade.webp").exists() and json.loads(old.read_text(encoding="utf-8"))==snapshot:
         print("Calendar unchanged; no update needed.")
