@@ -86,34 +86,61 @@ def render(snapshot,out):
             last_label=col
     for row,label in [(1,"Mon"),(3,"Wed"),(5,"Fri")]:
         d.text((left-17,top+row*ystep-1),label,font=font(21),fill=muted,anchor="ra")
-    d.text((43,383),"Synced with GitHub",font=font(22),fill=muted)
+    d.text((43,379),"MTSK",font=font(29,True),fill=ink)
     d.text((w-294,383),"Less",font=font(22),fill=muted)
     for i,c in enumerate(colors):
         x=w-231+i*27
         d.rounded_rectangle((x,386,x+19,405),radius=4,fill=c)
     d.text((w-83,383),"More",font=font(22),fill=muted)
-    # Guide the spacecraft through authentic active days, with smooth cubic interpolation.
-    route=[(left-25,top+3*ystep+size/2)]
+    # Signature launch, curved survey of real activity, then a lower-lane return.
+    dock=(166,393)
+    last_x=left+(cols-1)*step+size/2
+    outbound=[dock,(166,352),(113,310),(left+10,top+3*ystep+10)]
+    targets=[(left+c*step+size/2,top+r*ystep+size/2,v)
+             for c,r,v in cells if v["count"]>0]
     for col in range(cols):
         week=[(r,v) for c,r,v in cells if c==col and v["count"]>0]
+        x=left+col*step+size/2
         if week:
-            for r,v in sorted(week):
-                route.append((left+col*step+size/2,top+r*ystep+size/2))
-        elif col%5==0:
-            route.append((left+col*step+size/2,top+3*ystep+size/2+20*math.sin(col*.34)))
-    route.append((left+(cols-1)*step+size+30,top+3*ystep+size/2))
-    def curve(i,t):
-        p0=route[max(0,i-1)];p1=route[i];p2=route[i+1];p3=route[min(len(route)-1,i+2)]
-        return tuple(.5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-e)*t*t+(-a+3*b-3*c+e)*t*t*t) for a,b,c,e in zip(p0,p1,p2,p3))
-    # Arc-length parametrization keeps velocity steady even through long empty stretches.
-    path=[curve(i,j/36) for i in range(len(route)-1) for j in range(36)]+[route[-1]]
-    lengths=[0.]
-    for a,b in zip(path,path[1:]):lengths.append(lengths[-1]+math.dist(a,b))
-    import bisect
+            # All sparse active dates are visited; busy weeks use their strongest days.
+            selected=sorted(week,key=lambda a:(-a[1]["count"],a[0]))[:2]
+            for r,v in sorted(selected):
+                outbound.append((x,top+r*ystep+size/2))
+        elif col%5==2:
+            outbound.append((x,top+3*ystep+size/2+38*math.sin(col*.37)))
+    outbound += [(last_x+23,top+3*ystep+10),(last_x+34,top+5*ystep+10)]
+    returning=[outbound[-1],(last_x+13,343),(last_x-45,345),
+               (last_x*.72,345),(last_x*.45,345),(255,345),(190,356),
+               (166,376),dock]
+    def make_path(route):
+        def curve(i,t):
+            p0=route[max(0,i-1)];p1=route[i];p2=route[i+1];p3=route[min(len(route)-1,i+2)]
+            return tuple(.5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-e)*t*t+(-a+3*b-3*c+e)*t*t*t)
+                         for a,b,c,e in zip(p0,p1,p2,p3))
+        path=[curve(i,j/48) for i in range(len(route)-1) for j in range(48)]+[route[-1]]
+        # Keep the flight inside the card, away from header and legend.
+        path=[(max(102,min(w-36,x)),max(140,min(393,y))) for x,y in path]
+        lengths=[0.]
+        for a,b in zip(path,path[1:]):lengths.append(lengths[-1]+math.dist(a,b))
+        import bisect
+        def at(t):
+            u=max(0,min(1,t))*lengths[-1]
+            k=max(1,min(len(path)-1,bisect.bisect_left(lengths,u)))
+            f=(u-lengths[k-1])/max(.00001,lengths[k]-lengths[k-1])
+            return tuple(a+(b-a)*f for a,b in zip(path[k-1],path[k]))
+        return at
+    fly=make_path(outbound); home=make_path(returning)
     def pos(t):
-        u=max(0,min(1,t))*lengths[-1]; k=max(1,min(len(path)-1,bisect.bisect_left(lengths,u)))
-        f=(u-lengths[k-1])/max(.00001,lengths[k]-lengths[k-1])
-        return tuple(a+(b-a)*f for a,b in zip(path[k-1],path[k]))
+        t=max(0,min(1,t))
+        if t<.68:
+            u=t/.68
+            # Gentle acceleration out of the signature; cruise at steady speed.
+            u=(u*u/.10 if u<.05 else u-.025)/.975
+            return fly(u)
+        u=(t-.68)/.32
+        # Brake smoothly into the signature at the end of the return.
+        u=1-(1-u)**2/(.10*.975) if u>.95 else u/.975
+        return home(u)
     # Supersampled original rocket artwork: nose, canopy, fins, exhaust and highlights.
     def ship(angle,phase,fade):
         sprite=Image.new("RGBA",(192,128)); q=ImageDraw.Draw(sprite)
@@ -130,23 +157,42 @@ def render(snapshot,out):
         sprite=sprite.rotate(-angle, resample=Image.Resampling.BICUBIC,expand=True)
         return sprite.resize((max(1,sprite.width//4),max(1,sprite.height//4)),Image.Resampling.LANCZOS)
     n=350; delay=40; frames=[]
+    positions=[pos(k/(n-1)) for k in range(n)]
+    # Each cell emits a short, softly expanding ring only after a genuine flyby.
+    last_hit={}
     for k in range(n):
         t=k/(n-1); fade=min(1,k/12,(n-1-k)/12)
-        x,y=pos(t); xx,yy=pos(min(1,t+.0015)); xa,ya=pos(max(0,t-.0015))
+        x,y=positions[k]; xa,ya=positions[max(0,k-2)]; xx,yy=positions[min(n-1,k+2)]
         angle=math.degrees(math.atan2(yy-ya,xx-xa))
-        im=base.copy(); draw=ImageDraw.Draw(im)
-        for j in range(18,0,-1):
-            px,py=pos(max(0,t-j*.0015)); strength=(19-j)/18*fade
-            c=tuple(round(bg[i]+((208,167,255)[i]-bg[i])*strength*.7) for i in range(3))
-            r=1+strength*1.4;draw.ellipse((px-r,py-r,px+r,py+r),fill=c)
-        for col,row,day in cells:
-            if not day["count"]:continue
-            cx=left+col*step+size/2;cy=top+row*ystep+size/2
+        im=base.copy()
+        fx=Image.new("RGBA",(w,h)); draw=ImageDraw.Draw(fx)
+        # A restrained signature beacon, with no additional text.
+        dock_strength=max(0,1-min(k,n-1-k)/25)
+        if dock_strength:
+            r=6+5*(1-dock_strength)
+            draw.ellipse((dock[0]-r,dock[1]-r,dock[0]+r,dock[1]+r),
+                         outline=(219,183,255,round(125*dock_strength)),width=2)
+        for j in range(13,0,-1):
+            if k<j:continue
+            px,py=positions[k-j]; strength=(14-j)/14*fade
+            r=1+1.5*strength
+            draw.ellipse((px-r,py-r,px+r,py+r),fill=(213,174,255,round(140*strength)))
+        for cx,cy,day in targets:
+            key=day["date"]
             dist=math.hypot(cx-x,cy-y)
-            if dist<29:
-                q=(1-dist/29)*fade
-                c=tuple(round(colors[day["level"]][i]+((244,218,255)[i]-colors[day["level"]][i])*q) for i in range(3))
-                draw.rounded_rectangle((cx-11,cy-11,cx+11,cy+11),radius=5,outline=c,width=2)
+            # Only outbound survey triggers pulses; the return is clean.
+            if t<.68 and dist<22 and k-last_hit.get(key,-100)>25:
+                last_hit[key]=k
+            age=k-last_hit.get(key,-100)
+            if 0<=age<23:
+                strength=(1-age/23)**1.6
+                r=min(12+age*.55,cy-137,351-cy)
+                draw.rounded_rectangle((cx-11,cy-11,cx+11,cy+11),radius=5,
+                                       outline=(248,229,255,round(210*strength)),width=2)
+                if r>12:
+                    draw.ellipse((cx-r,cy-r,cx+r,cy+r),
+                                 outline=(217,181,255,round(115*strength)),width=1)
+        im=Image.alpha_composite(im.convert("RGBA"),fx).convert("RGB")
         if fade>0:
             sprite=ship(angle,k/9,fade)
             im.paste(sprite,(round(x-sprite.width/2),round(y-sprite.height/2)),sprite)
@@ -184,7 +230,7 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--user",default="mtsk-studio")
     parser.add_argument("--out",type=Path,required=True)
-    args=parser.parse_args();snapshot=fetch(args.user);snapshot["renderer_version"]=3
+    args=parser.parse_args();snapshot=fetch(args.user);snapshot["renderer_version"]=4
     old=args.out/"calendar.json"
     if old.exists() and (args.out/"contribution-arcade.gif").exists() and json.loads(old.read_text(encoding="utf-8"))==snapshot:
         print("Calendar unchanged; no update needed.")
