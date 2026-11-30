@@ -4,6 +4,10 @@
 
 Independent software, experiments and creative systems. Each project below links to its source and documentation.
 
+### 5. OffAxis Studio
+
+<a href="https://github.com/mtsk-studio/offaxis-studio"><img src="assets/offaxis-studio-cover.webp" width="100%" alt="OffAxis Studio - animated Gyro Bloom and standalone off-axis WebGL studies"></a>
+
 ### 4. Singularity
 
 <a href="https://github.com/mtsk-studio/singularity-desktop"><img src="assets/singularity-cover-animated.webp" width="100%" alt="Singularity  -  interactive black-hole desktop for Windows"></a>
