@@ -4,8 +4,8 @@
 
 <p align="center">
   <a href="#projects">Explore projects</a>  |
-  <a href="#studio-focus">Studio focus</a>  |
-  <a href="https://www.instagram.com/mtsk.studio/">Instagram</a>
+  <a href="#my-focus">My focus</a>  |
+  <a href="https://www.instagram.com/windows.4069k/">Instagram</a>
 </p>
 
 ---
@@ -48,7 +48,7 @@ My first Android hobby project, preserved as a record of early development. Disc
 
 ---
 
-## Studio focus
+## My focus
 
 | Area | What I explore |
 | :--- | :--- |
@@ -57,9 +57,5 @@ My first Android hobby project, preserved as a record of early development. Disc
 | **Interactive worlds** | Games, procedural generation, real-time graphics and cinematic experiments |
 
 I build independently, experiment with new technologies, and share selected projects and the development process.
-
-## Follow the work
-
-[Instagram  -  @mtsk.studio](https://www.instagram.com/mtsk.studio/)  |  [All repositories](https://github.com/mtsk-studio?tab=repositories)
 
 <sub>MTSK Studio  |  Independent development and creative technology</sub>
