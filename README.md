@@ -40,7 +40,7 @@ A Windows download manager with browser hand-off, queue controls and a companion
 
 ### 1. The Vault
 
-<a href="https://github.com/mtsk-studio/The-Vault"><img src="assets/the-vault-cover.png" width="100%" alt="The Vault  -  discontinued Android hobby project, source only"></a>
+<a href="https://github.com/mtsk-studio/The-Vault"><img src="assets/the-vault-cover-v2.png" width="100%" alt="The Vault  -  discontinued Android hobby project, source only"></a>
 
 My first Android hobby project, preserved as a record of early development. Discontinued; not recommended for real sensitive data.
 
