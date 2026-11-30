@@ -1,42 +1,50 @@
 <p align="center">
-  <img src="assets/studio-hero.png" width="100%" alt="MTSK Studio — Engineering ideas into experiences">
+  <img src="assets/studio-hero.png" width="100%" alt="MTSK Studio  -  Engineering ideas into experiences">
 </p>
 
 <p align="center">
-  <a href="#selected-projects">Explore projects</a> ·
-  <a href="#studio-focus">Studio focus</a> ·
+  <a href="#projects">Explore projects</a>  |
+  <a href="#studio-focus">Studio focus</a>  |
   <a href="https://www.instagram.com/mtsk.studio/">Instagram</a>
 </p>
 
 ---
 
-## Selected projects
+## Projects
 
 Independent software, experiments and creative systems. Each project below links to its source and documentation.
 
-<a href="https://github.com/mtsk-studio/singularity-desktop"><img src="assets/singularity-cover.png" width="100%" alt="Singularity — interactive black-hole desktop for Windows"></a>
+### 4. Singularity
+
+<a href="https://github.com/mtsk-studio/singularity-desktop"><img src="assets/singularity-cover.png" width="100%" alt="Singularity  -  interactive black-hole desktop for Windows"></a>
 
 A customizable black-hole desktop with live wallpaper, Devour effects, desktop gravity and cinematic window animations.
 
-[Explore Singularity](https://github.com/mtsk-studio/singularity-desktop) · [Windows release](https://github.com/mtsk-studio/singularity-desktop/releases/latest)
+[Explore Singularity](https://github.com/mtsk-studio/singularity-desktop)  |  [Windows release](https://github.com/mtsk-studio/singularity-desktop/releases/latest)
 
-<a href="https://github.com/mtsk-studio/Sonic"><img src="assets/sonic-cover.png" width="100%" alt="Sonic — Windows download manager, release available"></a>
+### 3. The Verdant Reliquary
 
-A Windows download manager with browser hand-off, queue controls and a companion CLI.
-
-[Explore Sonic](https://github.com/mtsk-studio/Sonic) · [Windows release](https://github.com/mtsk-studio/Sonic/releases/latest) · [CLI reference](https://github.com/mtsk-studio/Sonic/blob/main/CLI_USAGE.md)
-
-<a href="https://github.com/mtsk-studio/The-Vault"><img src="assets/the-vault-cover.png" width="100%" alt="The Vault — discontinued Android hobby project, source only"></a>
-
-My first Android hobby project, preserved as a record of early development. Discontinued; not recommended for real sensitive data.
-
-[Explore the source](https://github.com/mtsk-studio/The-Vault) · [Build documentation](https://github.com/mtsk-studio/The-Vault#build-and-run)
-
-<a href="https://github.com/mtsk-studio/verdant-reliquary"><img src="assets/verdant-reliquary-cover.png" width="100%" alt="The Verdant Reliquary — archived procedural rainforest sanctuary"></a>
+<a href="https://github.com/mtsk-studio/verdant-reliquary"><img src="assets/verdant-reliquary-cover.png" width="100%" alt="The Verdant Reliquary  -  archived procedural rainforest sanctuary"></a>
 
 A procedural 3D rainforest sanctuary and cinematic rendering pipeline. Explore the code, original film, render gallery and production techniques.
 
-[Explore the project](https://github.com/mtsk-studio/verdant-reliquary) · [Film & 64K render](https://github.com/mtsk-studio/verdant-reliquary/releases/tag/v13-64k) · [Techniques handbook](https://github.com/mtsk-studio/verdant-reliquary/blob/main/Verdant_Techniques/techniques.md)
+[Explore the project](https://github.com/mtsk-studio/verdant-reliquary)  |  [Film & 64K render](https://github.com/mtsk-studio/verdant-reliquary/releases/tag/v13-64k)  |  [Techniques handbook](https://github.com/mtsk-studio/verdant-reliquary/blob/main/Verdant_Techniques/techniques.md)
+
+### 2. Sonic
+
+<a href="https://github.com/mtsk-studio/Sonic"><img src="assets/sonic-cover.png" width="100%" alt="Sonic  -  Windows download manager, release available"></a>
+
+A Windows download manager with browser hand-off, queue controls and a companion CLI.
+
+[Explore Sonic](https://github.com/mtsk-studio/Sonic)  |  [Windows release](https://github.com/mtsk-studio/Sonic/releases/latest)  |  [CLI reference](https://github.com/mtsk-studio/Sonic/blob/main/CLI_USAGE.md)
+
+### 1. The Vault
+
+<a href="https://github.com/mtsk-studio/The-Vault"><img src="assets/the-vault-cover.png" width="100%" alt="The Vault  -  discontinued Android hobby project, source only"></a>
+
+My first Android hobby project, preserved as a record of early development. Discontinued; not recommended for real sensitive data.
+
+[Explore the source](https://github.com/mtsk-studio/The-Vault)  |  [Build documentation](https://github.com/mtsk-studio/The-Vault#build-and-run)
 
 ---
 
@@ -52,6 +60,6 @@ I build independently, experiment with new technologies, and share selected proj
 
 ## Follow the work
 
-[Instagram — @mtsk.studio](https://www.instagram.com/mtsk.studio/) · [All repositories](https://github.com/mtsk-studio?tab=repositories)
+[Instagram  -  @mtsk.studio](https://www.instagram.com/mtsk.studio/)  |  [All repositories](https://github.com/mtsk-studio?tab=repositories)
 
-<sub>MTSK Studio · Independent development and creative technology</sub>
+<sub>MTSK Studio  |  Independent development and creative technology</sub>
