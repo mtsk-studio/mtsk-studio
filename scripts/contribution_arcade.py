@@ -51,12 +51,19 @@ def font(n,bold=False,mono=False):
 
 def render(snapshot,out):
     from PIL import ImageFilter, ImageChops
-    w,h=1600,246
-    # Reconstructed directly from the user's actual reference screenshot.
-    # Keep the original wordmark, rounded border and smooth sampled gradient.
-    artwork=Image.open(Path(__file__).resolve().parents[1]/"assets/contribution-reference.webp").convert("RGBA")
-    base=artwork.resize((w,h),Image.Resampling.LANCZOS)
-    card_alpha=base.getchannel("A")
+    # Crop only the unused exterior; the artwork remains at its native pixel scale.
+    artwork=Image.open(Path(__file__).resolve().parents[1]/"assets/contribution-dock-background.png").convert("RGBA")
+    assert artwork.size==(2172,724)
+    base=artwork.crop((9,173,2163,545))
+    w,h=base.size
+    def rounded_mask(inset,radius):
+        m=Image.new("L",(w*2,h*2),0)
+        ImageDraw.Draw(m).rounded_rectangle((2*inset,2*inset,2*(w-1-inset),2*(h-1-inset)),radius=radius*2,fill=255)
+        return m.resize((w,h),Image.Resampling.LANCZOS)
+    card_alpha=rounded_mask(0,68)
+    # This inner clipping surface keeps the original neon rim in front of the ship.
+    inner=rounded_mask(5,63)
+    base.putalpha(card_alpha)
     d=ImageDraw.Draw(base)
     days=snapshot["days"]; start=dt.date.fromisoformat(days[0]["date"])
     sunday=start-dt.timedelta(days=(start.weekday()+1)%7)
@@ -65,38 +72,45 @@ def render(snapshot,out):
         offset=(dt.date.fromisoformat(day["date"])-sunday).days
         cells.append((offset//7,offset%7,day))
     cols=max(c for c,r,v in cells)+1
-    left=330; top=62; step=(w-53-left)/(cols-1); ystep=20; size=16
-    colors=[(35,24,68),(87,39,154),(129,56,207),(186,106,247),(234,181,255)]
-    ink=(249,239,255); muted=(208,192,230)
+    left=414; top=85; step=(w-68-left)/(cols-1); ystep=32; size=28
+    assert step>=size+2
+    colors=[(38,24,70),(93,39,158),(143,57,218),(190,103,246),(238,182,255)]
+    ink=(246,239,255); muted=(203,187,225)
     total=sum(v["count"] for v in days)
-    d.text((w-51,218),f"{total:,} contributions in the last year",font=font(16),fill=muted,anchor="ra")
-    coords={}
-    last_label=-10
+    d.text((w-55,321),f"{total:,} contributions in the last year",font=font(20),fill=muted,anchor="ra")
+    coords={}; last_label=-10
+    # High-resolution, antialiased circular cells, all backed by authentic daily data.
+    dot_cache={}
+    for level,color in enumerate(colors):
+        dot=Image.new("RGBA",(size*4,size*4))
+        dd=ImageDraw.Draw(dot)
+        dd.ellipse((0,0,size*4-1,size*4-1),fill=(*color,255))
+        dot_cache[level]=dot.resize((size,size),Image.Resampling.LANCZOS)
     for c,r,v in cells:
         x=round(left+c*step); y=top+r*ystep
         coords[c,r]=(x+size/2,y+size/2,v)
-        d.rounded_rectangle((x,y,x+size-1,y+size-1),radius=5,fill=colors[v["level"]])
-        if v["count"]:
-            d.rounded_rectangle((x,y,x+size-1,y+size-1),radius=5,outline=(232,172,255),width=1)
+        base.alpha_composite(dot_cache[v["level"]],(x,y))
         date=dt.date.fromisoformat(v["date"])
         if date.day==1 and c-last_label>=2:
-            d.text((x,29),date.strftime("%b"),font=font(19),fill=ink)
+            d.text((x+size/2,46),date.strftime("%b"),font=font(23),fill=ink,anchor="ma")
             last_label=c
     for r,label in [(1,"Mon"),(3,"Wed"),(5,"Fri")]:
-        d.text((left-23,top+r*ystep-3),label,font=font(18),fill=ink,anchor="ra")
-    # Reference-inspired clusters. These are explicitly labeled decorative light effects.
-    pattern={
-       9:[(2,.8),(3,1),(4,.72)],10:[(3,.43),(4,.35)],11:[(2,.35),(3,1),(4,.55),(5,.45)],
-       13:[(3,.28),(4,.35),(5,.68)],14:[(3,.8),(4,.75),(5,.45)],
-       24:[(3,.35),(4,.6),(5,.43)],25:[(2,.7),(3,.92),(4,.64),(5,.43)],
-       26:[(2,.35),(3,.55),(4,.55),(5,.45)],27:[(2,.7),(3,.9),(4,.65),(5,.6)],
-       30:[(3,.55),(4,.75),(5,.35)],31:[(2,.65),(3,.75),(4,.8),(5,.4)],
-       32:[(3,.45),(4,.6),(5,.62)],33:[(3,.66),(4,.85),(5,.55)],
-       45:[(2,.72),(3,.65),(4,.5),(5,.43)],46:[(2,.95),(3,1),(4,.9),(5,.45)],
-       47:[(2,.4),(3,.75),(4,.55),(5,.42)]}
-    # One calm crest and trough, then an elegant upward exit. No zigzag or return flight.
+        d.text((left-24,top+r*ystep+size/2),label,font=font(23),fill=ink,anchor="rm")
+    assert len(coords)==len(days)
+    dock=(190.,86.)
+    mid_col=cols//2
+    mx,my,_=coords[mid_col,4]
+    stop=(mx,my)
+    exitpoint=(w+115.,111.)
+    # Two joined, gently curved legs; a stationary hold at the middle calendar cell.
     def pos(u):
-        return (125+(w-88-125)*u, 44+105*math.sin(math.pi*u))
+        if u<=.5:
+            t=u*2; a,b=dock,stop
+        else:
+            t=(u-.5)*2; a,b=stop,exitpoint
+        # Smooth vertical slope across the two legs, without extra oscillation.
+        y=t*t*(3-2*t)
+        return (a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*y)
     # Procedural metallic spacecraft; layered gradients, fins, porthole and exhaust.
     def craft():
         sw,sh=420,260
@@ -126,70 +140,62 @@ def render(snapshot,out):
         q.line((122,152,221,162),fill=(120,90,170,255),width=3)
         return s
     ship=craft()
-    n=400; delay=40
-    frames=[]
-    # Motion lasts 11 seconds, followed by a short clean real-data display.
-    for k in range(n):
-        sec=k*delay/1000
-        im=base.copy()
-        u=max(0,min(1,(sec-.55)/10.6))
-        flying=.55<sec<11.15
-        fade=min(1,max(0,(sec-.55)/.35),max(0,(11.15-sec)/.5))
+    delay=40
+    def render_frame(u,engine=True):
+        x,y=pos(u)
+        xa,ya=pos(max(0,u-.002)); xb,yb=pos(min(1,u+.002))
+        angle=math.degrees(math.atan2(yb-ya,xb-xa))
         light=Image.new("RGBA",(w,h)); l=ImageDraw.Draw(light)
         core=Image.new("RGBA",(w,h)); cdraw=ImageDraw.Draw(core)
-        # Each cluster glows for 2.6 seconds as the rocket passes, then disappears.
-        for col,rows in pattern.items():
-            trigger=.55+10.6*(left+col*step-125)/(w-88-125)
-            age=sec-trigger
-            if 0<age<2.6:
-                strength=min(1,age/.3,(2.6-age)/.6)
-                for row,amp in rows:
-                    item=coords.get((col,row))
-                    if item is None:continue
-                    cx,cy,day=item; s=amp*strength
-                    l.rounded_rectangle((cx-9,cy-9,cx+9,cy+9),radius=4,fill=(190,42,255,round(180*s)))
-                    # Hollow scanner outlines on non-contribution days; real data fill remains visible.
-                    cdraw.rounded_rectangle((cx-8,cy-8,cx+8,cy+8),radius=4,
-                        outline=(224,132,255,round(245*s)),width=2)
-                    if day["count"]:
-                        cdraw.rounded_rectangle((cx-7,cy-7,cx+7,cy+7),radius=3,fill=(245,203,255,round(130*s)))
-        if flying:
-            x,y=pos(u); xa,ya=pos(max(0,u-.003)); xb,yb=pos(min(1,u+.003))
-            angle=math.degrees(math.atan2(yb-ya,xb-xa))
-            # Long continuous curved plasma ribbon, brightest at the spacecraft.
-            start=max(0,u-.58)
-            pts=[pos(start+(u-start)*i/150) for i in range(151)]
+        if engine:
+            start=max(0,u-.34)
+            pts=[pos(start+(u-start)*i/100) for i in range(101)]
             for j in range(1,len(pts)):
-                q=(j/150)**1.35*fade
+                q=(j/100)**1.4
                 seg=[pts[j-1],pts[j]]
-                l.line(seg,fill=(173,28,255,round(240*q)),width=max(1,round(19*q)))
-                cdraw.line(seg,fill=(235,125,255,round(235*q)),width=max(1,round(5*q)))
-                cdraw.line(seg,fill=(255,233,255,round(240*q)),width=max(1,round(2*q)))
-            # Compact hot exhaust flare, following the curve tangent.
-            rad=math.radians(angle); ex=x-32*math.cos(rad); ey=y-32*math.sin(rad)
-            l.ellipse((ex-18,ey-18,ex+18,ey+18),fill=(204,50,255,round(240*fade)))
-            cdraw.ellipse((ex-6,ey-6,ex+6,ey+6),fill=(255,225,255,round(245*fade)))
-        im=Image.alpha_composite(im.convert("RGBA"),light.filter(ImageFilter.GaussianBlur(9)))
+                l.line(seg,fill=(175,32,255,round(215*q)),width=max(1,round(19*q)))
+                cdraw.line(seg,fill=(233,128,255,round(220*q)),width=max(1,round(5*q)))
+                cdraw.line(seg,fill=(255,237,255,round(245*q)),width=max(1,round(2*q)))
+            rad=math.radians(angle); ex=x-42*math.cos(rad); ey=y-42*math.sin(rad)
+            l.ellipse((ex-17,ey-17,ex+17,ey+17),fill=(205,58,255,225))
+            cdraw.ellipse((ex-6,ey-6,ex+6,ey+6),fill=(255,228,255,245))
+        im=Image.alpha_composite(base,light.filter(ImageFilter.GaussianBlur(9)))
         im=Image.alpha_composite(im,light.filter(ImageFilter.GaussianBlur(3)))
         im=Image.alpha_composite(im,core)
-        if flying:
-            sprite=ship.rotate(-angle,resample=Image.Resampling.BICUBIC,expand=True)
-            sprite=sprite.resize((round(sprite.width*.25),round(sprite.height*.25)),Image.Resampling.LANCZOS)
-            if fade<1:sprite.putalpha(sprite.getchannel("A").point(lambda v:round(v*fade)))
-            im.alpha_composite(sprite,(round(x-sprite.width/2),round(y-sprite.height/2)))
+        # A fully visible rocket, including while it moves under the right rim.
+        sprite=ship.rotate(-angle,resample=Image.Resampling.BICUBIC,expand=True)
+        sprite=sprite.resize((round(sprite.width*.36),round(sprite.height*.36)),Image.Resampling.LANCZOS)
+        im.alpha_composite(sprite,(round(x-sprite.width/2),round(y-sprite.height/2)))
+        im=Image.composite(im,base,inner)
         im.putalpha(card_alpha)
-        frames.append(im)
+        return im
+    frames=[render_frame(0,False)]; durations=[2500]
+    for k in range(1,151):
+        u=.5*k/150
+        frames.append(render_frame(u)); durations.append(delay)
+    # Hover above a calendar cell for 2.5 seconds. No fake contribution glow.
+    frames.append(render_frame(.5,False)); durations.append(2500)
+    for k in range(1,151):
+        u=.5+.5*k/150
+        frames.append(render_frame(u)); durations.append(delay)
+    # The craft has completely crossed the border before returning to the dock.
+    frames.append(base.copy()); durations.append(160)
     out.mkdir(parents=True,exist_ok=True)
     path=out/"contribution-arcade.webp"
-    frames[0].save(path,save_all=True,append_images=frames[1:],duration=delay,loop=0,quality=91,method=4,minimize_size=True)
+    print("Encoding lossless native-resolution animation",flush=True)
+    frames[0].save(path,save_all=True,append_images=frames[1:],duration=durations,loop=0,lossless=True,quality=85,method=3)
     with Image.open(path) as check:
         assert check.size==(w,h) and check.info["loop"]==0
         assert check.convert("RGBA").getpixel((0,0))[3]==0
         assert check.convert("RGBA").getpixel((w//2,h//2))[3]==255
         assert check.n_frames>200
-        check.seek(check.n_frames//2)
-        check.load()
-        print(f"Published {check.n_frames} encoded frames, {w}x{h}, {path.stat().st_size} bytes")
+        total_ms=0; holds=[]
+        for i in range(check.n_frames):
+            check.seek(i);check.load()
+            dur=check.info["duration"];total_ms+=dur
+            if dur>=2400:holds.append(dur)
+        assert total_ms==sum(durations) and len(holds)>=2,(total_ms,holds)
+        print(f"Published {check.n_frames} encoded frames, {w}x{h}, {total_ms}ms, holds={holds}, {path.stat().st_size} bytes",flush=True)
     (out/"calendar.json").write_text(json.dumps(snapshot,separators=(",",":"),sort_keys=True)+"\n",encoding="utf-8")
     print(f"Rendered {len(days)} real days, {total} contributions",flush=True)
 
@@ -197,7 +203,7 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--user",default="mtsk-studio")
     parser.add_argument("--out",type=Path,required=True)
-    args=parser.parse_args();snapshot=fetch(args.user);snapshot["renderer_version"]=7
+    args=parser.parse_args();snapshot=fetch(args.user);snapshot["renderer_version"]=8
     old=args.out/"calendar.json"
     if old.exists() and (args.out/"contribution-arcade.webp").exists() and json.loads(old.read_text(encoding="utf-8"))==snapshot:
         print("Calendar unchanged; no update needed.")
