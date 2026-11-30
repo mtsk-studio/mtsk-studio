@@ -6,7 +6,7 @@ Independent software, experiments and creative systems. Each project below links
 
 ### 4. Singularity
 
-<a href="https://github.com/mtsk-studio/singularity-desktop"><img src="assets/singularity-cover.png" width="100%" alt="Singularity  -  interactive black-hole desktop for Windows"></a>
+<a href="https://github.com/mtsk-studio/singularity-desktop"><img src="assets/singularity-cover-animated.webp" width="100%" alt="Singularity  -  interactive black-hole desktop for Windows"></a>
 
 A customizable black-hole desktop with live wallpaper, Devour effects, desktop gravity and cinematic window animations.
 
