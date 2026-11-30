@@ -51,11 +51,12 @@ def font(n,bold=False,mono=False):
 
 def render(snapshot,out):
     from PIL import ImageFilter, ImageChops
-    w,h=1600,392
-    # Use the exact user-supplied artwork, including its MTSK wordmark.
-    artwork=Image.open(Path(__file__).resolve().parents[1]/"assets/contribution-background.png").convert("RGB")
-    sw,sh=artwork.size
-    base=artwork.crop((0,round(sh*.103),sw,round(sh*.846))).resize((w,h),Image.Resampling.LANCZOS)
+    w,h=1600,246
+    # Reconstructed directly from the user's actual reference screenshot.
+    # Keep the original wordmark, rounded border and smooth sampled gradient.
+    artwork=Image.open(Path(__file__).resolve().parents[1]/"assets/contribution-reference.webp").convert("RGBA")
+    base=artwork.resize((w,h),Image.Resampling.LANCZOS)
+    card_alpha=base.getchannel("A")
     d=ImageDraw.Draw(base)
     days=snapshot["days"]; start=dt.date.fromisoformat(days[0]["date"])
     sunday=start-dt.timedelta(days=(start.weekday()+1)%7)
@@ -64,12 +65,11 @@ def render(snapshot,out):
         offset=(dt.date.fromisoformat(day["date"])-sunday).days
         cells.append((offset//7,offset%7,day))
     cols=max(c for c,r,v in cells)+1
-    left=302; top=100; step=23.4; ystep=29; size=18
-    colors=[(35,21,66),(89,37,150),(132,57,202),(181,99,244),(232,172,255)]
+    left=330; top=62; step=(w-53-left)/(cols-1); ystep=20; size=16
+    colors=[(35,24,68),(87,39,154),(129,56,207),(186,106,247),(234,181,255)]
     ink=(249,239,255); muted=(208,192,230)
     total=sum(v["count"] for v in days)
-    d.text((left,29),f"{total:,} contributions in the last year",font=font(25,True),fill=ink)
-    d.text((w-53,33),f"{sum(v['count']>0 for v in days)} active days",font=font(19),fill=muted,anchor="ra")
+    d.text((w-51,218),f"{total:,} contributions in the last year",font=font(16),fill=muted,anchor="ra")
     coords={}
     last_label=-10
     for c,r,v in cells:
@@ -80,17 +80,10 @@ def render(snapshot,out):
             d.rounded_rectangle((x,y,x+size-1,y+size-1),radius=5,outline=(232,172,255),width=1)
         date=dt.date.fromisoformat(v["date"])
         if date.day==1 and c-last_label>=2:
-            d.text((x,72),date.strftime("%b"),font=font(20),fill=ink)
+            d.text((x,29),date.strftime("%b"),font=font(19),fill=ink)
             last_label=c
     for r,label in [(1,"Mon"),(3,"Wed"),(5,"Fri")]:
-        d.text((left-18,top+r*ystep-2),label,font=font(20),fill=ink,anchor="ra")
-    # Permanent data legend; decorative scans never change calendar.json or the real total.
-    d.text((left,329),"Real GitHub activity",font=font(18,True),fill=ink)
-    d.text((w-281,329),"Less",font=font(17),fill=ink)
-    for i,c in enumerate(colors):
-        x=w-231+i*27
-        d.rounded_rectangle((x,330,x+19,349),radius=4,fill=c)
-    d.text((w-86,329),"More",font=font(17),fill=ink)
+        d.text((left-23,top+r*ystep-3),label,font=font(18),fill=ink,anchor="ra")
     # Reference-inspired clusters. These are explicitly labeled decorative light effects.
     pattern={
        9:[(2,.8),(3,1),(4,.72)],10:[(3,.43),(4,.35)],11:[(2,.35),(3,1),(4,.55),(5,.45)],
@@ -103,7 +96,7 @@ def render(snapshot,out):
        47:[(2,.4),(3,.75),(4,.55),(5,.42)]}
     # One calm crest and trough, then an elegant upward exit. No zigzag or return flight.
     def pos(u):
-        return (left-20+(w-76-(left-20))*u, 177-55*math.sin(2*math.pi*u+.25))
+        return (125+(w-88-125)*u, 44+105*math.sin(math.pi*u))
     # Procedural metallic spacecraft; layered gradients, fins, porthole and exhaust.
     def craft():
         sw,sh=420,260
@@ -144,19 +137,17 @@ def render(snapshot,out):
         fade=min(1,max(0,(sec-.55)/.35),max(0,(11.15-sec)/.5))
         light=Image.new("RGBA",(w,h)); l=ImageDraw.Draw(light)
         core=Image.new("RGBA",(w,h)); cdraw=ImageDraw.Draw(core)
-        visible_scan=False
         # Each cluster glows for 2.6 seconds as the rocket passes, then disappears.
         for col,rows in pattern.items():
-            trigger=.55+10.6*(left+col*step-(left-20))/(w-76-(left-20))
+            trigger=.55+10.6*(left+col*step-125)/(w-88-125)
             age=sec-trigger
             if 0<age<2.6:
-                visible_scan=True
                 strength=min(1,age/.3,(2.6-age)/.6)
                 for row,amp in rows:
                     item=coords.get((col,row))
                     if item is None:continue
                     cx,cy,day=item; s=amp*strength
-                    l.rounded_rectangle((cx-11,cy-11,cx+11,cy+11),radius=5,fill=(190,42,255,round(180*s)))
+                    l.rounded_rectangle((cx-9,cy-9,cx+9,cy+9),radius=4,fill=(190,42,255,round(180*s)))
                     # Hollow scanner outlines on non-contribution days; real data fill remains visible.
                     cdraw.rounded_rectangle((cx-8,cy-8,cx+8,cy+8),radius=4,
                         outline=(224,132,255,round(245*s)),width=2)
@@ -178,22 +169,23 @@ def render(snapshot,out):
             rad=math.radians(angle); ex=x-32*math.cos(rad); ey=y-32*math.sin(rad)
             l.ellipse((ex-18,ey-18,ex+18,ey+18),fill=(204,50,255,round(240*fade)))
             cdraw.ellipse((ex-6,ey-6,ex+6,ey+6),fill=(255,225,255,round(245*fade)))
-        if visible_scan:
-            cdraw.text((left+245,329),"NEON SCAN  ·  visual effect",font=font(17,True),fill=(231,191,255,255))
         im=Image.alpha_composite(im.convert("RGBA"),light.filter(ImageFilter.GaussianBlur(9)))
         im=Image.alpha_composite(im,light.filter(ImageFilter.GaussianBlur(3)))
         im=Image.alpha_composite(im,core)
         if flying:
             sprite=ship.rotate(-angle,resample=Image.Resampling.BICUBIC,expand=True)
-            sprite=sprite.resize((round(sprite.width*.29),round(sprite.height*.29)),Image.Resampling.LANCZOS)
+            sprite=sprite.resize((round(sprite.width*.25),round(sprite.height*.25)),Image.Resampling.LANCZOS)
             if fade<1:sprite.putalpha(sprite.getchannel("A").point(lambda v:round(v*fade)))
             im.alpha_composite(sprite,(round(x-sprite.width/2),round(y-sprite.height/2)))
-        frames.append(im.convert("RGB"))
+        im.putalpha(card_alpha)
+        frames.append(im)
     out.mkdir(parents=True,exist_ok=True)
     path=out/"contribution-arcade.webp"
     frames[0].save(path,save_all=True,append_images=frames[1:],duration=delay,loop=0,quality=91,method=4,minimize_size=True)
     with Image.open(path) as check:
         assert check.size==(w,h) and check.info["loop"]==0
+        assert check.convert("RGBA").getpixel((0,0))[3]==0
+        assert check.convert("RGBA").getpixel((w//2,h//2))[3]==255
         assert check.n_frames>200
         check.seek(check.n_frames//2)
         check.load()
@@ -205,7 +197,7 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--user",default="mtsk-studio")
     parser.add_argument("--out",type=Path,required=True)
-    args=parser.parse_args();snapshot=fetch(args.user);snapshot["renderer_version"]=6
+    args=parser.parse_args();snapshot=fetch(args.user);snapshot["renderer_version"]=7
     old=args.out/"calendar.json"
     if old.exists() and (args.out/"contribution-arcade.webp").exists() and json.loads(old.read_text(encoding="utf-8"))==snapshot:
         print("Calendar unchanged; no update needed.")
