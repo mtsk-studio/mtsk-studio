@@ -24,7 +24,7 @@ A customizable black-hole desktop with live wallpaper, Devour effects, desktop g
 
 ### 3. The Verdant Reliquary
 
-<a href="https://github.com/mtsk-studio/verdant-reliquary"><img src="assets/verdant-reliquary-cover.png" width="100%" alt="The Verdant Reliquary  -  archived procedural rainforest sanctuary"></a>
+<a href="https://github.com/mtsk-studio/verdant-reliquary"><img src="assets/verdant-reliquary-cover-v2.png" width="100%" alt="The Verdant Reliquary  -  archived procedural rainforest sanctuary"></a>
 
 A procedural 3D rainforest sanctuary and cinematic rendering pipeline. Explore the code, original film, render gallery and production techniques.
 
