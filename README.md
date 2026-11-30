@@ -32,7 +32,7 @@ A procedural 3D rainforest sanctuary and cinematic rendering pipeline. Explore t
 
 ### 2. Sonic
 
-<a href="https://github.com/mtsk-studio/Sonic"><img src="assets/sonic-cover-v2.png" width="100%" alt="Sonic  -  Windows download manager, release available"></a>
+<a href="https://github.com/mtsk-studio/Sonic"><img src="assets/sonic-cover-v3.png" width="100%" alt="Sonic  -  Windows download manager, release available"></a>
 
 A Windows download manager with browser hand-off, queue controls and a companion CLI.
 
