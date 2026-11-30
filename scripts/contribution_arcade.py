@@ -50,8 +50,10 @@ def font(n,bold=False,mono=False):
     return ImageFont.load_default(size=n)
 
 def render(snapshot,out):
-    w,h=1440,310; bg=(7,13,20); line=(32,48,65); text=(235,242,249); muted=(117,143,160); cyan=(94,222,244)
-    colors=[(23,35,47),(21,76,74),(24,133,115),(49,191,145),(135,240,175)]
+    # Native-style calendar: the heatmap is static and every cell reflects GitHub.
+    w,h=1440,272
+    bg=(13,17,23); ink=(230,237,243); muted=(139,148,158)
+    colors=[(29,37,46),(14,68,41),(0,109,50),(38,166,65),(57,211,83)]
     days=snapshot["days"]; start=dt.date.fromisoformat(days[0]["date"])
     sunday=start-dt.timedelta(days=(start.weekday()+1)%7)
     cells=[]
@@ -59,85 +61,108 @@ def render(snapshot,out):
         offset=(dt.date.fromisoformat(day["date"])-sunday).days
         cells.append((offset//7,offset%7,day))
     cols=max(x for x,y,d in cells)+1
-    step=24; size=19; left=round((w-(cols-1)*step-size)/2); top=110
-    base=Image.new("RGB",(w,h),bg);d=ImageDraw.Draw(base)
-    d.rounded_rectangle((1,1,w-2,h-2),radius=22,outline=line,width=2)
-    d.text((35,21),"CONTRIBUTION ARCADE",font=font(26,True),fill=text)
-    d.text((37,58),"MTSK STUDIO  /  ACTIVITY FLIGHT LOG",font=font(13,mono=True),fill=cyan)
-    total=sum(a["count"] for a in days); active=sum(a["count"]>0 for a in days)
-    d.text((w-36,23),f"{total:,} CONTRIBUTIONS  |  {active} ACTIVE DAYS",font=font(18,True),fill=text,anchor="ra")
-    d.text((w-36,59),f"{days[0]['date']}  -  {days[-1]['date']}  /  PUBLIC GITHUB ACTIVITY",font=font(12,mono=True),fill=muted,anchor="ra")
-    d.line((35,85,w-36,85),fill=line)
+    step=25; size=20; left=82; top=65
+    base=Image.new("RGB",(w,h),bg); d=ImageDraw.Draw(base)
+    total=sum(a["count"] for a in days)
+    active=sum(a["count"]>0 for a in days)
+    d.text((26,16),f"{total:,} contributions in the last year",font=font(26,True),fill=ink)
+    d.text((w-25,20),f"{active} active days",font=font(18),fill=muted,anchor="ra")
+    last_label=-10
     for col,row,day in cells:
-        x=left+col*step;y=top+row*step
-        d.rounded_rectangle((x,y,x+size-1,y+size-1),radius=3,fill=colors[day["level"]])
-        if day["level"]>=3:d.line((x+4,y+2,x+size-5,y+2),fill=(107,218,165),width=1)
+        x=left+col*step; y=top+row*step
+        d.rounded_rectangle((x,y,x+size-1,y+size-1),radius=4,fill=colors[day["level"]])
         date=dt.date.fromisoformat(day["date"])
-        if date.day==1:
-            d.text((x,92),date.strftime("%b").upper(),font=font(10,mono=True),fill=muted)
-    for row,label in [(1,"M"),(3,"W"),(5,"F")]:
-        d.text((left-13,top+row*step+3),label,font=font(10,mono=True),fill=muted,anchor="ra")
-    d.line((35,285,w-36,285),fill=line)
-    d.text((36,292),"FLIGHT MODE  /  SCANNING REAL CONTRIBUTIONS",font=font(11,mono=True),fill=muted)
-    d.text((w-185,292),"LESS",font=font(10,mono=True),fill=muted)
-    for i,col in enumerate(colors):d.rounded_rectangle((w-148+i*16,293,w-137+i*16,304),radius=2,fill=col)
-    d.text((w-61,292),"MORE",font=font(10,mono=True),fill=muted)
-    # Choose one authentic activity target per week. Empty weeks remain empty.
-    route=[]
-    for c in range(cols):
-        week=[(y,day) for x,y,day in cells if x==c]
-        y,day=max(week,key=lambda a:(a[1]["count"],-abs(a[0]-3)))
-        route.append((left+c*step+size/2,top+y*step+size/2,day["level"]))
-    # Ease each vertical transition without moving or changing the actual calendar cells.
+        if date.day==1 and col-last_label>=2:
+            d.text((x,43),date.strftime("%b"),font=font(16),fill=muted)
+            last_label=col
+    for row,label in [(1,"Mon"),(3,"Wed"),(5,"Fri")]:
+        d.text((left-12,top+row*step+1),label,font=font(16),fill=muted,anchor="ra")
+    d.text((27,250),"Synced with GitHub",font=font(16),fill=muted)
+    d.text((w-199,249),"Less",font=font(16),fill=muted)
+    for i,c in enumerate(colors):
+        x=w-151+i*20
+        d.rounded_rectangle((x,251,x+14,265),radius=3,fill=c)
+    d.text((w-42,249),"More",font=font(16),fill=muted)
+    # Guide the spacecraft through authentic active days, with smooth cubic interpolation.
+    route=[(left-25,top+3*step+size/2)]
+    for col in range(cols):
+        week=[(r,v) for c,r,v in cells if c==col and v["count"]>0]
+        if week:
+            for r,v in sorted(week):
+                route.append((left+col*step+size/2,top+r*step+size/2))
+        elif col%5==0:
+            route.append((left+col*step+size/2,top+3*step+size/2+20*math.sin(col*.34)))
+    route.append((left+(cols-1)*step+size+30,top+3*step+size/2))
+    def curve(i,t):
+        p0=route[max(0,i-1)];p1=route[i];p2=route[i+1];p3=route[min(len(route)-1,i+2)]
+        return tuple(.5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-e)*t*t+(-a+3*b-3*c+e)*t*t*t) for a,b,c,e in zip(p0,p1,p2,p3))
+    # Arc-length parametrization keeps velocity steady even through long empty stretches.
+    path=[curve(i,j/36) for i in range(len(route)-1) for j in range(36)]+[route[-1]]
+    lengths=[0.]
+    for a,b in zip(path,path[1:]):lengths.append(lengths[-1]+math.dist(a,b))
+    import bisect
     def pos(t):
-        u=max(0,min(cols-1,t*(cols-1)));j=min(cols-2,int(u));a=u-j; b=a*a*(3-2*a)
-        return route[j][0]+a*(route[j+1][0]-route[j][0]),route[j][1]+b*(route[j+1][1]-route[j][1])
-    frames=[]; fps=20; n=240
+        u=max(0,min(1,t))*lengths[-1]; k=max(1,min(len(path)-1,bisect.bisect_left(lengths,u)))
+        f=(u-lengths[k-1])/max(.00001,lengths[k]-lengths[k-1])
+        return tuple(a+(b-a)*f for a,b in zip(path[k-1],path[k]))
+    # Supersampled original rocket artwork: nose, canopy, fins, exhaust and highlights.
+    def ship(angle,phase,fade):
+        sprite=Image.new("RGBA",(192,128)); q=ImageDraw.Draw(sprite)
+        a=int(255*fade); flame=20+round(9*math.sin(phase*math.tau))
+        q.polygon([(55,52),(55-flame*2,64),(55,76)],fill=(255,137,49,a))
+        q.polygon([(53,56),(53-flame,64),(53,72)],fill=(255,226,131,a))
+        q.polygon([(84,51),(61,30),(57,53),(71,64)],fill=(89,142,178,a))
+        q.polygon([(84,77),(61,98),(57,75),(71,64)],fill=(89,142,178,a))
+        q.polygon([(60,49),(108,43),(144,64),(108,85),(60,79)],fill=(211,225,239,a),outline=(95,120,145,a),width=3)
+        q.polygon([(65,50),(106,46),(138,64),(101,55)],fill=(246,250,255,a))
+        q.ellipse((104,53,126,75),fill=(28,90,139,a),outline=(149,222,245,a),width=3)
+        q.ellipse((110,55,117,62),fill=(223,247,255,a))
+        q.rectangle((55,56,64,72),fill=(107,136,161,a))
+        sprite=sprite.rotate(-angle, resample=Image.Resampling.BICUBIC,expand=True)
+        return sprite.resize((max(1,sprite.width//4),max(1,sprite.height//4)),Image.Resampling.LANCZOS)
+    n=350; delay=40; frames=[]
     for k in range(n):
-        phase=k/n; im=base.copy();draw=ImageDraw.Draw(im)
-        # Fade in/out at the ends; no jump of a visible ship at the loop boundary.
-        fade=min(1,k/8,(n-1-k)/8)
-        progress=phase
-        x,y=pos(progress)
-        for j in range(9,0,-1):
-            xx,yy=pos(max(0,progress-j*.0024));z=(10-j)/10*fade
-            c=tuple(round(bg[i]+(cyan[i]-bg[i])*z*.65) for i in range(3))
-            draw.ellipse((xx-2,yy-2,xx+2,yy+2),fill=c)
-        # Pulse only on genuine nonzero days near the craft.
-        for cx,cy,day in cells:
-            if day["level"]==0:continue
-            tx=left+cx*step+size/2;ty=top+cy*step+size/2
-            dist=math.hypot(tx-x,ty-y)
-            if dist<31:
-                q=(1-dist/31)*fade; c=tuple(round(colors[day["level"]][i]+(cyan[i]-colors[day["level"]][i])*q) for i in range(3))
-                draw.rounded_rectangle((tx-11,ty-11,tx+11,ty+11),radius=5,outline=c,width=2)
+        t=k/(n-1); fade=min(1,k/12,(n-1-k)/12)
+        x,y=pos(t); xx,yy=pos(min(1,t+.0015)); xa,ya=pos(max(0,t-.0015))
+        angle=math.degrees(math.atan2(yy-ya,xx-xa))
+        im=base.copy(); draw=ImageDraw.Draw(im)
+        for j in range(18,0,-1):
+            px,py=pos(max(0,t-j*.0015)); strength=(19-j)/18*fade
+            c=tuple(round(bg[i]+((104,196,255)[i]-bg[i])*strength*.7) for i in range(3))
+            r=1+strength*1.4;draw.ellipse((px-r,py-r,px+r,py+r),fill=c)
+        for col,row,day in cells:
+            if not day["count"]:continue
+            cx=left+col*step+size/2;cy=top+row*step+size/2
+            dist=math.hypot(cx-x,cy-y)
+            if dist<29:
+                q=(1-dist/29)*fade
+                c=tuple(round(colors[day["level"]][i]+((164,239,191)[i]-colors[day["level"]][i])*q) for i in range(3))
+                draw.rounded_rectangle((cx-11,cy-11,cx+11,cy+11),radius=5,outline=c,width=2)
         if fade>0:
-            # Original small pixel-styled spacecraft with silver body and cyan engine.
-            def tint(c):return tuple(round(bg[i]+(c[i]-bg[i])*fade) for i in range(3))
-            xx,yy=round(x),round(y)
-            draw.polygon([(xx-14,yy-5),(xx-5,yy-3),(xx-5,yy+3),(xx-14,yy+5),(xx-11,yy)],fill=tint((65,177,244)))
-            draw.polygon([(xx-7,yy-9),(xx+14,yy),(xx-7,yy+9),(xx-3,yy)],fill=tint((220,236,247)),outline=tint((71,114,150)))
-            draw.rectangle((xx,yy-2,xx+4,yy+2),fill=tint((43,141,186)))
+            sprite=ship(angle,k/9,fade)
+            im.paste(sprite,(round(x-sprite.width/2),round(y-sprite.height/2)),sprite)
         frames.append(im)
-    # Shared palette prevents flickering; GIF's restricted palette is fine for flat pixel art.
-    sheet=Image.new("RGB",(w,h*12))
-    for i in range(12):sheet.paste(frames[i*20],(0,i*h))
+    sheet=Image.new("RGB",(w,h*14))
+    for i in range(14):sheet.paste(frames[i*25],(0,i*h))
     palette=sheet.quantize(colors=256,method=Image.Quantize.MEDIANCUT)
     q=[im.quantize(palette=palette,dither=Image.Dither.NONE) for im in frames]
     out.mkdir(parents=True,exist_ok=True);path=out/"contribution-arcade.gif"
-    q[0].save(path,save_all=True,append_images=q[1:],duration=50,loop=0,optimize=True,disposal=1)
+    q[0].save(path,save_all=True,append_images=q[1:],duration=delay,loop=0,optimize=True,disposal=1)
     with Image.open(path) as check:
         assert check.size==(w,h) and check.info["loop"]==0
-        assert check.n_frames>=230
+        assert check.n_frames>=n-10
         duration=0
         for i in range(check.n_frames):check.seek(i);duration+=check.info.get("duration",0)
-        assert duration==n*50
+        assert duration==n*delay
     (out/"calendar.json").write_text(json.dumps(snapshot,separators=(",",":"),sort_keys=True)+"\n",encoding="utf-8")
-    print(f"Rendered {len(days)} days, {total} contributions, {active} active days; {path.stat().st_size} bytes; sha256={hashlib.sha256(path.read_bytes()).hexdigest()}",flush=True)
+    print(f"Rendered {len(days)} days, {total} contributions, {active} active days; {path.stat().st_size} bytes",flush=True)
 
 if __name__=="__main__":
-    parser=argparse.ArgumentParser();parser.add_argument("--user",default="mtsk-studio");parser.add_argument("--out",type=Path,required=True)
-    args=parser.parse_args();snapshot=fetch(args.user)
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--user",default="mtsk-studio")
+    parser.add_argument("--out",type=Path,required=True)
+    args=parser.parse_args();snapshot=fetch(args.user);snapshot["renderer_version"]=2
     old=args.out/"calendar.json"
-    if old.exists() and (args.out/"contribution-arcade.gif").exists() and json.loads(old.read_text(encoding="utf-8"))==snapshot:print("Public calendar unchanged; no update needed.")
+    if old.exists() and (args.out/"contribution-arcade.gif").exists() and json.loads(old.read_text(encoding="utf-8"))==snapshot:
+        print("Calendar unchanged; no update needed.")
     else:render(snapshot,args.out)

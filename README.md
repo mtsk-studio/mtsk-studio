@@ -49,3 +49,7 @@ My first Android hobby project, preserved as a record of early development. Disc
 I build independently, experiment with new technologies, and share selected projects and the development process.
 
 <sub>MTSK Studio  |  Independent development and creative technology</sub>
+
+---
+
+<img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/arcade-output/contribution-arcade.gif" width="100%" alt="Animated GitHub contribution calendar, synchronized from the public GitHub contribution graph.">
