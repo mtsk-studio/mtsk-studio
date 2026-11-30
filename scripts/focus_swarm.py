@@ -45,7 +45,7 @@ mask=Image.new('L',(W,H));ImageDraw.Draw(mask).rounded_rectangle((28,84,1172,352
 fnt=[[font(25,True),font(25,True)]]+[[font(22,True),font(21)] for _ in range(3)]
 # Each agent constructs one cell, then types that cell's text.
 def state(t):
-    im=Image.new('RGBA',(W,H),(*BG,255));heading(im)
+    im=Image.new('RGBA',(W,H),(0,0,0,0));heading(im)
     layer=Image.new('RGBA',(W,H));d=ImageDraw.Draw(layer);agents=[]
     if t<0: t=99
     for i in range(8):
@@ -103,26 +103,40 @@ def state(t):
             d.line((x-4,y-11,x+4,y-11),fill=c,width=2)
             d.line((x-4,y+11,x+4,y+11),fill=c,width=2)
     stamp(im,main,*dock)
-    return im.convert('RGB')
+    return im
 
 def main_render():
     out=ROOT/'assets';out.mkdir(exist_ok=True)
     final=state(99)
     final.save(out/'my-focus-swarm-static.png')
-    # Show the finished table first, then build, then leave it readable for most of each loop.
-    frames=[final];durations=[1000]
-    blank=Image.new('RGBA',(W,H),(*BG,255));heading(blank);blank=blank.convert('RGB')
-    for i in range(1,8):frames.append(Image.blend(final,blank,i/7));durations.append(50)
-    for i in range(0,118):frames.append(state(i/20));durations.append(50)
-    frames.append(final);durations.append(14000)
-    path=out/'my-focus-swarm.webp'
-    frames[0].save(path,save_all=True,append_images=frames[1:],duration=durations,loop=0,lossless=True,quality=35,method=1)
+    # No opaque background, including around the heading and the table.
+    # Start with the dock, build immediately, and hold the complete table for 5s.
+    frames=[state(i/20) for i in range(118)]
+    durations=[50]*len(frames)
+    frames.append(final);durations.append(5000)
+    # Fade only the table contents, not the original cursor/heading.
+    blank=Image.new('RGBA',(W,H),(0,0,0,0));heading(blank)
+    for i in range(1,9):
+        frames.append(Image.blend(final,blank,i/8));durations.append(50)
+    path=out/'my-focus-swarm-v2.gif'
+    # GIF is directly supported by GitHub viewers; reserve index 255 for transparency.
+    gif=[]
+    for frame in frames:
+        alpha=frame.getchannel('A')
+        pal=frame.convert('RGB').quantize(colors=255,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE)
+        pal.paste(255,mask=alpha.point(lambda a:255 if a<96 else 0))
+        pal.info['transparency']=255
+        gif.append(pal)
+    gif[0].save(path,save_all=True,append_images=gif[1:],duration=durations,loop=0,transparency=255,disposal=2,optimize=False)
     with Image.open(path) as check:
-        total=0;holds=[]
+        total=0;holds=[];distinct=set()
         for i in range(check.n_frames):
             check.seek(i);check.load();v=check.info['duration'];total+=v
             if v>=1000:holds.append(v)
-        assert check.size==(W,H) and check.info['loop']==0 and max(holds)>=14000
-        print('Rendered',check.n_frames,'frames',total,'ms; readable holds',holds,'bytes',path.stat().st_size,flush=True)
+            rgba=check.convert('RGBA')
+            assert rgba.getpixel((0,0))[3]==0 and rgba.getpixel((W-1,H-1))[3]==0
+            if i%10==0:distinct.add(rgba.tobytes())
+        assert check.size==(W,H) and check.info['loop']==0 and max(holds)>=5000 and len(distinct)>=8
+        print('Transparent GIF:',check.n_frames,'frames',total,'ms; holds',holds,'bytes',path.stat().st_size,flush=True)
     state(3.45).save(out.parent/'focus-build-check.png')
 if __name__=='__main__':main_render()
