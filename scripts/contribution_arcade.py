@@ -121,16 +121,16 @@ def render(snapshot,out):
     counter_tiles=[]
     for k in range(61):
         tile=Image.new("RGBA",(tw,th))
-        haze=Image.new("RGBA",(tw,th),(133,35,255,0));haze.putalpha(aura)
+        haze=Image.new("RGBA",(tw,th),(164,173,195,0));haze.putalpha(aura)
         tile.alpha_composite(haze)
-        close=Image.new("RGBA",(tw,th),(177,66,255,0));close.putalpha(near)
+        close=Image.new("RGBA",(tw,th),(208,215,230,0));close.putalpha(near)
         tile.alpha_composite(close)
         shine=Image.new("RGBA",(tw,th))
         sd=ImageDraw.Draw(shine)
         center=-60+(tw+120)*k/60
         for x in range(tw):
             glint=math.exp(-((x-center)/27)**2)
-            color=tuple(round(a+(b-a)*glint) for a,b in zip((192,119,255),(255,247,255)))
+            color=tuple(round(a+(b-a)*glint) for a,b in zip((219,222,232),(255,255,255)))
             sd.line((x,0,x,th),fill=(*color,255))
         shine.putalpha(glyph)
         tile.alpha_composite(shine)
@@ -293,7 +293,7 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--user",default="mtsk-studio")
     parser.add_argument("--out",type=Path,required=True)
-    args=parser.parse_args();snapshot=fetch_lifetime(args.user);snapshot["renderer_version"]=11
+    args=parser.parse_args();snapshot=fetch_lifetime(args.user);snapshot["renderer_version"]=12
     old=args.out/"calendar.json"
     if old.exists() and (args.out/"contribution-arcade.webp").exists() and json.loads(old.read_text(encoding="utf-8"))==snapshot:
         print("Calendar unchanged; no update needed.")

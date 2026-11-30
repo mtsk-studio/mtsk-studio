@@ -22,14 +22,11 @@ Independent software, experiments and creative systems. Each project below links
 
 ---
 
-## My focus
-
-| Area | What I explore |
-| :--- | :--- |
-| **Intelligent applications** | AI-assisted workflows, automation and useful mobile experiences |
-| **Software engineering** | Android apps, desktop utilities and developer tools |
-| **Interactive worlds** | Games, procedural generation, real-time graphics and cinematic experiments |
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/my-focus-swarm-static.png">
+  <img src="assets/my-focus-swarm.webp" width="100%" loading="lazy" alt="My Focus — Intelligent applications: AI-assisted workflows, automation and useful mobile experiences. Software engineering: Android apps, desktop utilities and developer tools. Interactive worlds: Games, procedural generation, real-time graphics and cinematic experiments.">
+</picture>
 
 ---
 
-<img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/arcade-output/contribution-arcade.webp?v=11" width="100%" alt="Animated GitHub contribution calendar, real GitHub contribution data and all-time public contribution total.">
+<img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/arcade-output/contribution-arcade.webp?v=12" width="100%" alt="Animated GitHub contribution calendar, real GitHub contribution data and all-time public contribution total.">
