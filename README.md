@@ -1,4 +1,4 @@
-<!-- Profile header reserved for future redesign. -->
+<img src="assets/monolith-relay.webp" width="100%" alt="Monolith Relay — animated monochrome mechanical sculpture with a luminous glass core in an off-axis three-dimensional chamber.">
 
 ## Projects
 
