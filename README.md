@@ -1,14 +1,4 @@
-<p align="center">
-  <img src="assets/studio-hero.png" width="100%" alt="MTSK Studio  -  Engineering ideas into experiences">
-</p>
-
-<p align="center">
-  <a href="#projects">Explore projects</a>  |
-  <a href="#my-focus">My focus</a>  |
-  <a href="https://www.instagram.com/windows.4069k/">Instagram</a>
-</p>
-
----
+<!-- Profile header reserved for future redesign. -->
 
 ## Projects
 
