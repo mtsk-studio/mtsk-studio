@@ -14,6 +14,12 @@
 
 Independent software, experiments and creative systems. Each project below links to its source and documentation.
 
+<a href="https://github.com/mtsk-studio/singularity-desktop"><img src="assets/singularity-cover.png" width="100%" alt="Singularity — interactive black-hole desktop for Windows"></a>
+
+A customizable black-hole desktop with live wallpaper, Devour effects, desktop gravity and cinematic window animations.
+
+[Explore Singularity](https://github.com/mtsk-studio/singularity-desktop) · [Windows release](https://github.com/mtsk-studio/singularity-desktop/releases/latest)
+
 <a href="https://github.com/mtsk-studio/Sonic"><img src="assets/sonic-cover.png" width="100%" alt="Sonic — Windows download manager, release available"></a>
 
 A Windows download manager with browser hand-off, queue controls and a companion CLI.
