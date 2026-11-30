@@ -1,5 +1,9 @@
 <!-- Profile header reserved for future redesign. -->
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/arcade-output/contribution-arcade.gif" width="100%" alt="Contribution arcade: animated spacecraft flying across the public GitHub contribution calendar">
+</p>
+
 ## Projects
 
 Independent software, experiments and creative systems. Each project below links to its source and documentation.

@@ -1,0 +1,32 @@
+name: Refresh contribution arcade
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: contribution-arcade
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: true
+      - name: Install renderer
+        run: python3 -m pip install Pillow==11.3.0
+      - name: Refresh public calendar and publish only on change
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin refs/heads/arcade-output:refs/remotes/origin/arcade-output
+          git worktree add --detach "$RUNNER_TEMP/arcade-output" origin/arcade-output
+          python3 scripts/contribution_arcade.py --out "$RUNNER_TEMP/arcade-output"
+          cd "$RUNNER_TEMP/arcade-output"
+          git add contribution-arcade.gif calendar.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh public contribution arcade'
+          git push origin HEAD:arcade-output
