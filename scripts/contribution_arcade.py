@@ -125,20 +125,38 @@ def render(snapshot,out):
         d.text((left-24,top+r*ystep+size/2),label,font=font(23),fill=ink,anchor="rm")
     assert len(coords)==len(days)
     dock=(190.,86.)
-    exit_x=w+120.
-    entry_x=-120.
-    # A single smooth dip during the uninterrupted outbound flight.
-    # Both endpoints have horizontal tangents.
-    def outbound(u):
-        x=dock[0]+(exit_x-dock[0])*u
-        y=dock[1]+116*math.sin(math.pi*u)**2
-        return x,y
-    # Re-enter from behind the left rim and decelerate smoothly onto the dock.
+    # Approved snake-style wraparound: bottom exit, top re-entry, lower-right exit,
+    # left re-entry and docking. Each border crossing is fully clipped by the rim.
+    def bezier(points,t):
+        a,b,c,d=points
+        v=1-t
+        return tuple(v**3*a[i]+3*v*v*t*b[i]+3*v*t*t*c[i]+t**3*d[i] for i in (0,1))
+    def arc_path(points):
+        import bisect
+        samples=[bezier(points,k/1200) for k in range(1201)]
+        lengths=[0.]
+        for a,b in zip(samples,samples[1:]):
+            lengths.append(lengths[-1]+math.dist(a,b))
+        def pos(u):
+            u=max(0.,min(1.,u))
+            target=u*lengths[-1]
+            i=max(1,min(1200,bisect.bisect_left(lengths,target)))
+            q=(target-lengths[i-1])/max(1e-9,lengths[i]-lengths[i-1])
+            return tuple(a+(b-a)*q for a,b in zip(samples[i-1],samples[i]))
+        return pos,lengths[-1]
+    # Keep the horizontal start and bend progressively downward, like the preview.
+    outbound,l1=arc_path([dock,(w*.26,86.),(w*.40,h*.30),(w*.48,h+100.)])
+    # Advance horizontally while hidden, then emerge downwards from the top edge.
+    second,l2=arc_path([(w*.60,-100.),(w*.60,178.),(w*.83,h*.87),(w+120.,h*.88)])
+    arrival,l3=arc_path([(-120.,86.),(-30.,86.),(110.,86.),dock])
     def inbound(u):
-        eased=1-(1-u)**2
-        x=entry_x+(dock[0]-entry_x)*eased
-        y=dock[1]+22*(1-eased)**2
-        return x,y
+        return arrival(1-(1-u)**2)
+    # Test the topology and ensure that neither visible leg reverses or stops.
+    assert outbound(0)==dock and outbound(1)[1]>h
+    assert second(0)[1]<0 and second(1)[0]>w and second(1)[1]>h*.75
+    assert inbound(0)[0]<0 and math.dist(inbound(1),dock)<1e-6
+    for route in (outbound,second,inbound):
+        assert all(math.dist(route(i/100),route((i+1)/100))>0 for i in range(100))
     # Procedural metallic spacecraft; layered gradients, fins, porthole and exhaust.
     def craft():
         sw,sh=420,260
@@ -202,13 +220,18 @@ def render(snapshot,out):
         im=Image.composite(im,base,inner)
         im.putalpha(card_alpha)
         return im
-    frames=[render_frame(0,False)]; durations=[4500]
-    for k in range(1,281):
-        frames.append(render_frame(k/280)); durations.append(delay)
-    # The craft is offscreen during the crossover; there is no visible pause.
-    for k in range(1,46):
-        frames.append(render_frame(k/46,pos=inbound,returning=True)); durations.append(delay)
-    # The next loop begins at the same dock position and holds there.
+    frames=[render_frame(0,False)]; durations=[3000]
+    # Approximately uniform cruise speed across both visible legs.
+    speed=205.0
+    for route,length in ((outbound,l1),(second,l2)):
+        count=round(length/speed*1000/delay)
+        for k in range(1,count+1):
+            frames.append(render_frame(k/count,pos=route)); durations.append(delay)
+    # Re-enter from the left and brake into the dock, never pausing in the grid.
+    count=round(l3/150*1000/delay)
+    for k in range(1,count):
+        frames.append(render_frame(k/count,pos=inbound,returning=True)); durations.append(delay)
+    print(f"Flight legs: {l1:.1f}px, {l2:.1f}px, return {l3:.1f}px; scheduled {sum(durations)}ms",flush=True)
     out.mkdir(parents=True,exist_ok=True)
     path=out/"contribution-arcade.webp"
     print("Encoding lossless native-resolution animation",flush=True)
@@ -223,7 +246,7 @@ def render(snapshot,out):
             check.seek(i);check.load()
             dur=check.info["duration"];total_ms+=dur
             if dur>=2400:holds.append(dur)
-        assert total_ms==sum(durations) and len(holds)==1 and 4500<=holds[0]<=4540,(total_ms,holds)
+        assert total_ms==sum(durations) and len(holds)==1 and 3000<=holds[0]<=3040,(total_ms,holds)
         print(f"Published {check.n_frames} encoded frames, {w}x{h}, {total_ms}ms, holds={holds}, {path.stat().st_size} bytes",flush=True)
     (out/"calendar.json").write_text(json.dumps(snapshot,separators=(",",":"),sort_keys=True)+"\n",encoding="utf-8")
     print(f"Rendered {len(days)} real days, {total} contributions",flush=True)
@@ -232,7 +255,7 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--user",default="mtsk-studio")
     parser.add_argument("--out",type=Path,required=True)
-    args=parser.parse_args();snapshot=fetch_lifetime(args.user);snapshot["renderer_version"]=9
+    args=parser.parse_args();snapshot=fetch_lifetime(args.user);snapshot["renderer_version"]=10
     old=args.out/"calendar.json"
     if old.exists() and (args.out/"contribution-arcade.webp").exists() and json.loads(old.read_text(encoding="utf-8"))==snapshot:
         print("Calendar unchanged; no update needed.")
