@@ -50,188 +50,163 @@ def font(n,bold=False,mono=False):
     return ImageFont.load_default(size=n)
 
 def render(snapshot,out):
-    # Native-style calendar: the heatmap is static and every cell reflects GitHub.
-    w,h=1440,432
-    bg=(42,32,65); ink=(248,242,255); muted=(201,186,225)
-    colors=[(63,49,87),(105,76,151),(147,105,203),(183,140,237),(222,191,255)]
+    from PIL import ImageFilter, ImageChops
+    w,h=1600,392
+    # Use the exact user-supplied artwork, including its MTSK wordmark.
+    artwork=Image.open(Path(__file__).resolve().parents[1]/"assets/contribution-background.png").convert("RGB")
+    sw,sh=artwork.size
+    base=artwork.crop((0,round(sh*.103),sw,round(sh*.846))).resize((w,h),Image.Resampling.LANCZOS)
+    d=ImageDraw.Draw(base)
     days=snapshot["days"]; start=dt.date.fromisoformat(days[0]["date"])
     sunday=start-dt.timedelta(days=(start.weekday()+1)%7)
     cells=[]
     for day in days:
         offset=(dt.date.fromisoformat(day["date"])-sunday).days
         cells.append((offset//7,offset%7,day))
-    cols=max(x for x,y,d in cells)+1
-    step=24; ystep=29; size=20; left=104; top=143
-    # Subtle lavender gradient inside a truly transparent rounded card.
-    base=Image.new("RGB",(w,h),bg)
-    d=ImageDraw.Draw(base)
-    for y in range(h):
-        t=y/(h-1)
-        c=tuple(round(a+(b-a)*t) for a,b in zip((54,40,83),(34,27,53)))
-        d.line((0,y,w-1,y),fill=c)
-    d.rounded_rectangle((1,1,w-2,h-2),radius=35,outline=(117,91,153),width=2)
-    d.line((42,94,w-43,94),fill=(82,64,114),width=1)
-    d.line((42,356,w-43,356),fill=(82,64,114),width=1)
-    total=sum(a["count"] for a in days)
-    active=sum(a["count"]>0 for a in days)
-    d.text((43,35),f"{total:,} contributions in the last year",font=font(34,True),fill=ink)
-    d.text((w-44,42),f"{active} active days",font=font(24),fill=muted,anchor="ra")
+    cols=max(c for c,r,v in cells)+1
+    left=302; top=100; step=23.4; ystep=29; size=18
+    colors=[(35,21,66),(89,37,150),(132,57,202),(181,99,244),(232,172,255)]
+    ink=(249,239,255); muted=(208,192,230)
+    total=sum(v["count"] for v in days)
+    d.text((left,29),f"{total:,} contributions in the last year",font=font(25,True),fill=ink)
+    d.text((w-53,33),f"{sum(v['count']>0 for v in days)} active days",font=font(19),fill=muted,anchor="ra")
+    coords={}
     last_label=-10
-    for col,row,day in cells:
-        x=left+col*step; y=top+row*ystep
-        d.rounded_rectangle((x,y,x+size-1,y+size-1),radius=4,fill=colors[day["level"]])
-        date=dt.date.fromisoformat(day["date"])
-        if date.day==1 and col-last_label>=2:
-            d.text((x,111),date.strftime("%b"),font=font(21),fill=muted)
-            last_label=col
-    for row,label in [(1,"Mon"),(3,"Wed"),(5,"Fri")]:
-        d.text((left-17,top+row*ystep-1),label,font=font(21),fill=muted,anchor="ra")
-    d.text((43,379),"MTSK",font=font(29,True),fill=ink)
-    d.text((w-294,383),"Less",font=font(22),fill=muted)
+    for c,r,v in cells:
+        x=round(left+c*step); y=top+r*ystep
+        coords[c,r]=(x+size/2,y+size/2,v)
+        d.rounded_rectangle((x,y,x+size-1,y+size-1),radius=5,fill=colors[v["level"]])
+        if v["count"]:
+            d.rounded_rectangle((x,y,x+size-1,y+size-1),radius=5,outline=(232,172,255),width=1)
+        date=dt.date.fromisoformat(v["date"])
+        if date.day==1 and c-last_label>=2:
+            d.text((x,72),date.strftime("%b"),font=font(20),fill=ink)
+            last_label=c
+    for r,label in [(1,"Mon"),(3,"Wed"),(5,"Fri")]:
+        d.text((left-18,top+r*ystep-2),label,font=font(20),fill=ink,anchor="ra")
+    # Permanent data legend; decorative scans never change calendar.json or the real total.
+    d.text((left,329),"Real GitHub activity",font=font(18,True),fill=ink)
+    d.text((w-281,329),"Less",font=font(17),fill=ink)
     for i,c in enumerate(colors):
         x=w-231+i*27
-        d.rounded_rectangle((x,386,x+19,405),radius=4,fill=c)
-    d.text((w-83,383),"More",font=font(22),fill=muted)
-    # Signature launch, curved survey of real activity, then a lower-lane return.
-    dock=(166,393)
-    last_x=left+(cols-1)*step+size/2
-    outbound=[dock,(166,352),(113,310),(left+10,top+3*ystep+10)]
-    targets=[(left+c*step+size/2,top+r*ystep+size/2,v)
-             for c,r,v in cells if v["count"]>0]
-    for col in range(cols):
-        week=[(r,v) for c,r,v in cells if c==col and v["count"]>0]
-        x=left+col*step+size/2
-        if week:
-            # All sparse active dates are visited; busy weeks use their strongest days.
-            selected=sorted(week,key=lambda a:(-a[1]["count"],a[0]))[:2]
-            for r,v in sorted(selected):
-                outbound.append((x,top+r*ystep+size/2))
-        elif col%5==2:
-            outbound.append((x,top+3*ystep+size/2+38*math.sin(col*.37)))
-    outbound += [(last_x+23,top+3*ystep+10),(last_x+34,top+5*ystep+10)]
-    returning=[outbound[-1],(last_x+13,343),(last_x-45,345),
-               (last_x*.72,345),(last_x*.45,345),(255,345),(190,356),
-               (166,376),dock]
-    def make_path(route):
-        def curve(i,t):
-            p0=route[max(0,i-1)];p1=route[i];p2=route[i+1];p3=route[min(len(route)-1,i+2)]
-            return tuple(.5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-e)*t*t+(-a+3*b-3*c+e)*t*t*t)
-                         for a,b,c,e in zip(p0,p1,p2,p3))
-        path=[curve(i,j/48) for i in range(len(route)-1) for j in range(48)]+[route[-1]]
-        # Keep the flight inside the card, away from header and legend.
-        path=[(max(102,min(w-36,x)),max(140,min(393,y))) for x,y in path]
-        lengths=[0.]
-        for a,b in zip(path,path[1:]):lengths.append(lengths[-1]+math.dist(a,b))
-        import bisect
-        def at(t):
-            u=max(0,min(1,t))*lengths[-1]
-            k=max(1,min(len(path)-1,bisect.bisect_left(lengths,u)))
-            f=(u-lengths[k-1])/max(.00001,lengths[k]-lengths[k-1])
-            return tuple(a+(b-a)*f for a,b in zip(path[k-1],path[k]))
-        return at
-    fly=make_path(outbound); home=make_path(returning)
-    def pos(t):
-        t=max(0,min(1,t))
-        if t<.68:
-            u=t/.68
-            # Gentle acceleration out of the signature; cruise at steady speed.
-            u=(u*u/.10 if u<.05 else u-.025)/.975
-            return fly(u)
-        u=(t-.68)/.32
-        # Brake smoothly into the signature at the end of the return.
-        u=1-(1-u)**2/(.10*.975) if u>.95 else u/.975
-        return home(u)
-    # Supersampled original rocket artwork: nose, canopy, fins, exhaust and highlights.
-    def ship(angle,phase,fade):
-        sprite=Image.new("RGBA",(192,128)); q=ImageDraw.Draw(sprite)
-        a=int(255*fade); flame=20+round(9*math.sin(phase*math.tau))
-        q.polygon([(55,52),(55-flame*2,64),(55,76)],fill=(255,137,49,a))
-        q.polygon([(53,56),(53-flame,64),(53,72)],fill=(255,226,131,a))
-        q.polygon([(84,51),(61,30),(57,53),(71,64)],fill=(89,142,178,a))
-        q.polygon([(84,77),(61,98),(57,75),(71,64)],fill=(89,142,178,a))
-        q.polygon([(60,49),(108,43),(144,64),(108,85),(60,79)],fill=(211,225,239,a),outline=(95,120,145,a),width=3)
-        q.polygon([(65,50),(106,46),(138,64),(101,55)],fill=(246,250,255,a))
-        q.ellipse((104,53,126,75),fill=(28,90,139,a),outline=(149,222,245,a),width=3)
-        q.ellipse((110,55,117,62),fill=(223,247,255,a))
-        q.rectangle((55,56,64,72),fill=(107,136,161,a))
-        sprite=sprite.rotate(-angle, resample=Image.Resampling.BICUBIC,expand=True)
-        return sprite.resize((max(1,sprite.width//4),max(1,sprite.height//4)),Image.Resampling.LANCZOS)
-    n=350; delay=40; frames=[]
-    positions=[pos(k/(n-1)) for k in range(n)]
-    # Each cell emits a short, softly expanding ring only after a genuine flyby.
-    last_hit={}
+        d.rounded_rectangle((x,330,x+19,349),radius=4,fill=c)
+    d.text((w-86,329),"More",font=font(17),fill=ink)
+    # Reference-inspired clusters. These are explicitly labeled decorative light effects.
+    pattern={
+       9:[(2,.8),(3,1),(4,.72)],10:[(3,.43),(4,.35)],11:[(2,.35),(3,1),(4,.55),(5,.45)],
+       13:[(3,.28),(4,.35),(5,.68)],14:[(3,.8),(4,.75),(5,.45)],
+       24:[(3,.35),(4,.6),(5,.43)],25:[(2,.7),(3,.92),(4,.64),(5,.43)],
+       26:[(2,.35),(3,.55),(4,.55),(5,.45)],27:[(2,.7),(3,.9),(4,.65),(5,.6)],
+       30:[(3,.55),(4,.75),(5,.35)],31:[(2,.65),(3,.75),(4,.8),(5,.4)],
+       32:[(3,.45),(4,.6),(5,.62)],33:[(3,.66),(4,.85),(5,.55)],
+       45:[(2,.72),(3,.65),(4,.5),(5,.43)],46:[(2,.95),(3,1),(4,.9),(5,.45)],
+       47:[(2,.4),(3,.75),(4,.55),(5,.42)]}
+    # One calm crest and trough, then an elegant upward exit. No zigzag or return flight.
+    def pos(u):
+        return (left-20+(w-76-(left-20))*u, 177-55*math.sin(2*math.pi*u+.25))
+    # Procedural metallic spacecraft; layered gradients, fins, porthole and exhaust.
+    def craft():
+        sw,sh=420,260
+        s=Image.new("RGBA",(sw,sh)); q=ImageDraw.Draw(s)
+        q.polygon([(147,105),(75,45),(48,61),(100,118),(154,133)],fill=(99,72,145,255))
+        q.polygon([(147,105),(75,45),(66,66),(111,119)],fill=(234,219,255,255))
+        q.polygon([(147,155),(75,215),(48,199),(100,142),(154,127)],fill=(94,67,137,255))
+        q.polygon([(147,155),(75,215),(66,194),(111,141)],fill=(203,173,245,255))
+        mask=Image.new("L",(sw,sh)); m=ImageDraw.Draw(mask)
+        # Main fuselage curves to a rounded, pointed nose.
+        m.ellipse((87,83,342,177),fill=255)
+        m.polygon([(225,83),(299,94),(365,130),(299,166),(225,177)],fill=255)
+        body=Image.new("RGBA",(sw,sh)); b=ImageDraw.Draw(body)
+        for y in range(83,178):
+            v=(y-83)/94
+            shine=math.exp(-((v-.25)/.19)**2)
+            shade=.68+.32*math.sin(math.pi*v)
+            c=tuple(min(255,round(a*shade+shine*k)) for a,k in zip((190,166,224),(65,85,31)))
+            b.line((0,y,sw,y),fill=(*c,255))
+        s.alpha_composite(Image.composite(body,Image.new("RGBA",(sw,sh)),mask))
+        q=ImageDraw.Draw(s)
+        q.arc((87,83,342,177),182,350,fill=(250,232,255,255),width=3)
+        q.rounded_rectangle((75,112,105,148),radius=7,fill=(113,88,156,255),outline=(222,198,255,255),width=3)
+        q.ellipse((257,104,304,151),fill=(235,211,255,255))
+        q.ellipse((263,110,298,145),fill=(34,17,78,255),outline=(113,61,194,255),width=3)
+        q.ellipse((269,114,280,122),fill=(224,188,255,255))
+        q.line((122,152,221,162),fill=(120,90,170,255),width=3)
+        return s
+    ship=craft()
+    n=400; delay=40
+    frames=[]
+    # Motion lasts 11 seconds, followed by a short clean real-data display.
     for k in range(n):
-        t=k/(n-1); fade=min(1,k/12,(n-1-k)/12)
-        x,y=positions[k]; xa,ya=positions[max(0,k-2)]; xx,yy=positions[min(n-1,k+2)]
-        angle=math.degrees(math.atan2(yy-ya,xx-xa))
+        sec=k*delay/1000
         im=base.copy()
-        fx=Image.new("RGBA",(w,h)); draw=ImageDraw.Draw(fx)
-        # A restrained signature beacon, with no additional text.
-        dock_strength=max(0,1-min(k,n-1-k)/25)
-        if dock_strength:
-            r=6+5*(1-dock_strength)
-            draw.ellipse((dock[0]-r,dock[1]-r,dock[0]+r,dock[1]+r),
-                         outline=(219,183,255,round(125*dock_strength)),width=2)
-        for j in range(13,0,-1):
-            if k<j or fade<=0:continue
-            px,py=positions[k-j]; strength=(14-j)/14*fade
-            r=1+1.5*strength
-            draw.ellipse((px-r,py-r,px+r,py+r),fill=(213,174,255,round(140*strength)))
-        for cx,cy,day in targets:
-            key=day["date"]
-            dist=math.hypot(cx-x,cy-y)
-            # Only outbound survey triggers pulses; the return is clean.
-            if t<.68 and dist<22 and k-last_hit.get(key,-100)>25:
-                last_hit[key]=k
-            age=k-last_hit.get(key,-100)
-            if 0<=age<23:
-                strength=(1-age/23)**1.6
-                r=min(12+age*.55,cy-137,351-cy)
-                draw.rounded_rectangle((cx-11,cy-11,cx+11,cy+11),radius=5,
-                                       outline=(248,229,255,round(210*strength)),width=2)
-                if r>12:
-                    draw.ellipse((cx-r,cy-r,cx+r,cy+r),
-                                 outline=(217,181,255,round(115*strength)),width=1)
-        im=Image.alpha_composite(im.convert("RGBA"),fx).convert("RGB")
-        if fade>0:
-            sprite=ship(angle,k/9,fade)
-            im.paste(sprite,(round(x-sprite.width/2),round(y-sprite.height/2)),sprite)
-        frames.append(im)
-    sheet=Image.new("RGB",(w,h*14))
-    for i in range(14):sheet.paste(frames[i*25],(0,i*h))
-    palette=sheet.quantize(colors=255,method=Image.Quantize.MEDIANCUT)
-    # Reserve index 255 for transparent corners, with no solid matte.
-    pal=palette.getpalette()
-    pal=(pal+[0]*768)[:768]
-    pal[765:768]=[0,255,0]
-    palette.putpalette(pal)
-    outside=Image.new("L",(w,h),255)
-    ImageDraw.Draw(outside).rounded_rectangle((0,0,w-1,h-1),radius=36,fill=0)
-    q=[]
-    for im in frames:
-        frame=im.quantize(palette=palette,dither=Image.Dither.NONE)
-        assert frame.histogram()[255]==0
-        frame.paste(255,mask=outside)
-        q.append(frame)
-    out.mkdir(parents=True,exist_ok=True);path=out/"contribution-arcade.gif"
-    q[0].save(path,save_all=True,append_images=q[1:],duration=delay,loop=0,optimize=False,disposal=1,transparency=255)
+        u=max(0,min(1,(sec-.55)/10.6))
+        flying=.55<sec<11.15
+        fade=min(1,max(0,(sec-.55)/.35),max(0,(11.15-sec)/.5))
+        light=Image.new("RGBA",(w,h)); l=ImageDraw.Draw(light)
+        core=Image.new("RGBA",(w,h)); cdraw=ImageDraw.Draw(core)
+        visible_scan=False
+        # Each cluster glows for 2.6 seconds as the rocket passes, then disappears.
+        for col,rows in pattern.items():
+            trigger=.55+10.6*(left+col*step-(left-20))/(w-76-(left-20))
+            age=sec-trigger
+            if 0<age<2.6:
+                visible_scan=True
+                strength=min(1,age/.3,(2.6-age)/.6)
+                for row,amp in rows:
+                    item=coords.get((col,row))
+                    if item is None:continue
+                    cx,cy,day=item; s=amp*strength
+                    l.rounded_rectangle((cx-11,cy-11,cx+11,cy+11),radius=5,fill=(190,42,255,round(180*s)))
+                    # Hollow scanner outlines on non-contribution days; real data fill remains visible.
+                    cdraw.rounded_rectangle((cx-8,cy-8,cx+8,cy+8),radius=4,
+                        outline=(224,132,255,round(245*s)),width=2)
+                    if day["count"]:
+                        cdraw.rounded_rectangle((cx-7,cy-7,cx+7,cy+7),radius=3,fill=(245,203,255,round(130*s)))
+        if flying:
+            x,y=pos(u); xa,ya=pos(max(0,u-.003)); xb,yb=pos(min(1,u+.003))
+            angle=math.degrees(math.atan2(yb-ya,xb-xa))
+            # Long continuous curved plasma ribbon, brightest at the spacecraft.
+            start=max(0,u-.58)
+            pts=[pos(start+(u-start)*i/150) for i in range(151)]
+            for j in range(1,len(pts)):
+                q=(j/150)**1.35*fade
+                seg=[pts[j-1],pts[j]]
+                l.line(seg,fill=(173,28,255,round(240*q)),width=max(1,round(19*q)))
+                cdraw.line(seg,fill=(235,125,255,round(235*q)),width=max(1,round(5*q)))
+                cdraw.line(seg,fill=(255,233,255,round(240*q)),width=max(1,round(2*q)))
+            # Compact hot exhaust flare, following the curve tangent.
+            rad=math.radians(angle); ex=x-32*math.cos(rad); ey=y-32*math.sin(rad)
+            l.ellipse((ex-18,ey-18,ex+18,ey+18),fill=(204,50,255,round(240*fade)))
+            cdraw.ellipse((ex-6,ey-6,ex+6,ey+6),fill=(255,225,255,round(245*fade)))
+        if visible_scan:
+            cdraw.text((left+245,329),"NEON SCAN  ·  visual effect",font=font(17,True),fill=(231,191,255,255))
+        im=Image.alpha_composite(im.convert("RGBA"),light.filter(ImageFilter.GaussianBlur(9)))
+        im=Image.alpha_composite(im,light.filter(ImageFilter.GaussianBlur(3)))
+        im=Image.alpha_composite(im,core)
+        if flying:
+            sprite=ship.rotate(-angle,resample=Image.Resampling.BICUBIC,expand=True)
+            sprite=sprite.resize((round(sprite.width*.29),round(sprite.height*.29)),Image.Resampling.LANCZOS)
+            if fade<1:sprite.putalpha(sprite.getchannel("A").point(lambda v:round(v*fade)))
+            im.alpha_composite(sprite,(round(x-sprite.width/2),round(y-sprite.height/2)))
+        frames.append(im.convert("RGB"))
+    out.mkdir(parents=True,exist_ok=True)
+    path=out/"contribution-arcade.webp"
+    frames[0].save(path,save_all=True,append_images=frames[1:],duration=delay,loop=0,quality=91,method=4,minimize_size=True)
     with Image.open(path) as check:
         assert check.size==(w,h) and check.info["loop"]==0
-        assert check.n_frames>=n-10
-        assert check.convert("RGBA").getpixel((0,0))[3]==0
-        assert check.convert("RGBA").getpixel((w//2,h//2))[3]==255
-        duration=0
-        for i in range(check.n_frames):check.seek(i);duration+=check.info.get("duration",0)
-        assert duration==n*delay
+        assert check.n_frames>200
+        check.seek(check.n_frames//2)
+        check.load()
+        print(f"Published {check.n_frames} encoded frames, {w}x{h}, {path.stat().st_size} bytes")
     (out/"calendar.json").write_text(json.dumps(snapshot,separators=(",",":"),sort_keys=True)+"\n",encoding="utf-8")
-    print(f"Rendered {len(days)} days, {total} contributions, {active} active days; {path.stat().st_size} bytes",flush=True)
+    print(f"Rendered {len(days)} real days, {total} contributions",flush=True)
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--user",default="mtsk-studio")
     parser.add_argument("--out",type=Path,required=True)
-    args=parser.parse_args();snapshot=fetch(args.user);snapshot["renderer_version"]=5
+    args=parser.parse_args();snapshot=fetch(args.user);snapshot["renderer_version"]=6
     old=args.out/"calendar.json"
-    if old.exists() and (args.out/"contribution-arcade.gif").exists() and json.loads(old.read_text(encoding="utf-8"))==snapshot:
+    if old.exists() and (args.out/"contribution-arcade.webp").exists() and json.loads(old.read_text(encoding="utf-8"))==snapshot:
         print("Calendar unchanged; no update needed.")
     else:render(snapshot,args.out)
