@@ -51,9 +51,9 @@ def font(n,bold=False,mono=False):
 
 def render(snapshot,out):
     # Native-style calendar: the heatmap is static and every cell reflects GitHub.
-    w,h=1440,272
-    bg=(13,17,23); ink=(230,237,243); muted=(139,148,158)
-    colors=[(29,37,46),(14,68,41),(0,109,50),(38,166,65),(57,211,83)]
+    w,h=1440,432
+    bg=(42,32,65); ink=(248,242,255); muted=(201,186,225)
+    colors=[(63,49,87),(105,76,151),(147,105,203),(183,140,237),(222,191,255)]
     days=snapshot["days"]; start=dt.date.fromisoformat(days[0]["date"])
     sunday=start-dt.timedelta(days=(start.weekday()+1)%7)
     cells=[]
@@ -61,38 +61,47 @@ def render(snapshot,out):
         offset=(dt.date.fromisoformat(day["date"])-sunday).days
         cells.append((offset//7,offset%7,day))
     cols=max(x for x,y,d in cells)+1
-    step=25; size=20; left=82; top=65
-    base=Image.new("RGB",(w,h),bg); d=ImageDraw.Draw(base)
+    step=24; ystep=29; size=20; left=104; top=143
+    # Subtle lavender gradient inside a truly transparent rounded card.
+    base=Image.new("RGB",(w,h),bg)
+    d=ImageDraw.Draw(base)
+    for y in range(h):
+        t=y/(h-1)
+        c=tuple(round(a+(b-a)*t) for a,b in zip((54,40,83),(34,27,53)))
+        d.line((0,y,w-1,y),fill=c)
+    d.rounded_rectangle((1,1,w-2,h-2),radius=35,outline=(117,91,153),width=2)
+    d.line((42,94,w-43,94),fill=(82,64,114),width=1)
+    d.line((42,356,w-43,356),fill=(82,64,114),width=1)
     total=sum(a["count"] for a in days)
     active=sum(a["count"]>0 for a in days)
-    d.text((26,16),f"{total:,} contributions in the last year",font=font(26,True),fill=ink)
-    d.text((w-25,20),f"{active} active days",font=font(18),fill=muted,anchor="ra")
+    d.text((43,35),f"{total:,} contributions in the last year",font=font(34,True),fill=ink)
+    d.text((w-44,42),f"{active} active days",font=font(24),fill=muted,anchor="ra")
     last_label=-10
     for col,row,day in cells:
-        x=left+col*step; y=top+row*step
+        x=left+col*step; y=top+row*ystep
         d.rounded_rectangle((x,y,x+size-1,y+size-1),radius=4,fill=colors[day["level"]])
         date=dt.date.fromisoformat(day["date"])
         if date.day==1 and col-last_label>=2:
-            d.text((x,43),date.strftime("%b"),font=font(16),fill=muted)
+            d.text((x,111),date.strftime("%b"),font=font(21),fill=muted)
             last_label=col
     for row,label in [(1,"Mon"),(3,"Wed"),(5,"Fri")]:
-        d.text((left-12,top+row*step+1),label,font=font(16),fill=muted,anchor="ra")
-    d.text((27,250),"Synced with GitHub",font=font(16),fill=muted)
-    d.text((w-199,249),"Less",font=font(16),fill=muted)
+        d.text((left-17,top+row*ystep-1),label,font=font(21),fill=muted,anchor="ra")
+    d.text((43,383),"Synced with GitHub",font=font(22),fill=muted)
+    d.text((w-294,383),"Less",font=font(22),fill=muted)
     for i,c in enumerate(colors):
-        x=w-151+i*20
-        d.rounded_rectangle((x,251,x+14,265),radius=3,fill=c)
-    d.text((w-42,249),"More",font=font(16),fill=muted)
+        x=w-231+i*27
+        d.rounded_rectangle((x,386,x+19,405),radius=4,fill=c)
+    d.text((w-83,383),"More",font=font(22),fill=muted)
     # Guide the spacecraft through authentic active days, with smooth cubic interpolation.
-    route=[(left-25,top+3*step+size/2)]
+    route=[(left-25,top+3*ystep+size/2)]
     for col in range(cols):
         week=[(r,v) for c,r,v in cells if c==col and v["count"]>0]
         if week:
             for r,v in sorted(week):
-                route.append((left+col*step+size/2,top+r*step+size/2))
+                route.append((left+col*step+size/2,top+r*ystep+size/2))
         elif col%5==0:
-            route.append((left+col*step+size/2,top+3*step+size/2+20*math.sin(col*.34)))
-    route.append((left+(cols-1)*step+size+30,top+3*step+size/2))
+            route.append((left+col*step+size/2,top+3*ystep+size/2+20*math.sin(col*.34)))
+    route.append((left+(cols-1)*step+size+30,top+3*ystep+size/2))
     def curve(i,t):
         p0=route[max(0,i-1)];p1=route[i];p2=route[i+1];p3=route[min(len(route)-1,i+2)]
         return tuple(.5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-e)*t*t+(-a+3*b-3*c+e)*t*t*t) for a,b,c,e in zip(p0,p1,p2,p3))
@@ -128,15 +137,15 @@ def render(snapshot,out):
         im=base.copy(); draw=ImageDraw.Draw(im)
         for j in range(18,0,-1):
             px,py=pos(max(0,t-j*.0015)); strength=(19-j)/18*fade
-            c=tuple(round(bg[i]+((104,196,255)[i]-bg[i])*strength*.7) for i in range(3))
+            c=tuple(round(bg[i]+((208,167,255)[i]-bg[i])*strength*.7) for i in range(3))
             r=1+strength*1.4;draw.ellipse((px-r,py-r,px+r,py+r),fill=c)
         for col,row,day in cells:
             if not day["count"]:continue
-            cx=left+col*step+size/2;cy=top+row*step+size/2
+            cx=left+col*step+size/2;cy=top+row*ystep+size/2
             dist=math.hypot(cx-x,cy-y)
             if dist<29:
                 q=(1-dist/29)*fade
-                c=tuple(round(colors[day["level"]][i]+((164,239,191)[i]-colors[day["level"]][i])*q) for i in range(3))
+                c=tuple(round(colors[day["level"]][i]+((244,218,255)[i]-colors[day["level"]][i])*q) for i in range(3))
                 draw.rounded_rectangle((cx-11,cy-11,cx+11,cy+11),radius=5,outline=c,width=2)
         if fade>0:
             sprite=ship(angle,k/9,fade)
@@ -144,13 +153,27 @@ def render(snapshot,out):
         frames.append(im)
     sheet=Image.new("RGB",(w,h*14))
     for i in range(14):sheet.paste(frames[i*25],(0,i*h))
-    palette=sheet.quantize(colors=256,method=Image.Quantize.MEDIANCUT)
-    q=[im.quantize(palette=palette,dither=Image.Dither.NONE) for im in frames]
+    palette=sheet.quantize(colors=255,method=Image.Quantize.MEDIANCUT)
+    # Reserve index 255 for transparent corners, with no solid matte.
+    pal=palette.getpalette()
+    pal=(pal+[0]*768)[:768]
+    pal[765:768]=[0,255,0]
+    palette.putpalette(pal)
+    outside=Image.new("L",(w,h),255)
+    ImageDraw.Draw(outside).rounded_rectangle((0,0,w-1,h-1),radius=36,fill=0)
+    q=[]
+    for im in frames:
+        frame=im.quantize(palette=palette,dither=Image.Dither.NONE)
+        assert frame.histogram()[255]==0
+        frame.paste(255,mask=outside)
+        q.append(frame)
     out.mkdir(parents=True,exist_ok=True);path=out/"contribution-arcade.gif"
-    q[0].save(path,save_all=True,append_images=q[1:],duration=delay,loop=0,optimize=True,disposal=1)
+    q[0].save(path,save_all=True,append_images=q[1:],duration=delay,loop=0,optimize=False,disposal=1,transparency=255)
     with Image.open(path) as check:
         assert check.size==(w,h) and check.info["loop"]==0
         assert check.n_frames>=n-10
+        assert check.convert("RGBA").getpixel((0,0))[3]==0
+        assert check.convert("RGBA").getpixel((w//2,h//2))[3]==255
         duration=0
         for i in range(check.n_frames):check.seek(i);duration+=check.info.get("duration",0)
         assert duration==n*delay
@@ -161,7 +184,7 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--user",default="mtsk-studio")
     parser.add_argument("--out",type=Path,required=True)
-    args=parser.parse_args();snapshot=fetch(args.user);snapshot["renderer_version"]=2
+    args=parser.parse_args();snapshot=fetch(args.user);snapshot["renderer_version"]=3
     old=args.out/"calendar.json"
     if old.exists() and (args.out/"contribution-arcade.gif").exists() and json.loads(old.read_text(encoding="utf-8"))==snapshot:
         print("Calendar unchanged; no update needed.")
