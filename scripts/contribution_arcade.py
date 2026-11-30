@@ -104,7 +104,44 @@ def render(snapshot,out):
     colors=[(38,24,70),(93,39,158),(143,57,218),(190,103,246),(238,182,255)]
     ink=(246,239,255); muted=(203,187,225)
     total=snapshot["lifetime_contributions"]
-    d.text((42,324),f"{total:,} contributions",font=font(21,True),fill=ink,anchor="la")
+    # Align the counter with the supplied MTSK wordmark (x=69..313).
+    # Draw the characters once, then animate a clipped light sweep over the glyphs.
+    label=f"{total:,} contributions"
+    tw,th=320,90
+    tx,ty=31,254
+    fs=40
+    while font(fs,True).getlength(label)>244:fs-=1
+    tf=font(fs,True)
+    glyph=Image.new("L",(tw,th))
+    ImageDraw.Draw(glyph).text((tw/2,22),label,font=tf,fill=255,anchor="ma")
+    bbox=glyph.getbbox()
+    assert bbox and bbox[2]-bbox[0]<=246
+    aura=glyph.filter(ImageFilter.GaussianBlur(8)).point(lambda v:min(255,round(v*2.2)))
+    near=glyph.filter(ImageFilter.GaussianBlur(2.8)).point(lambda v:min(255,round(v*1.6)))
+    counter_tiles=[]
+    for k in range(61):
+        tile=Image.new("RGBA",(tw,th))
+        haze=Image.new("RGBA",(tw,th),(133,35,255,0));haze.putalpha(aura)
+        tile.alpha_composite(haze)
+        close=Image.new("RGBA",(tw,th),(177,66,255,0));close.putalpha(near)
+        tile.alpha_composite(close)
+        shine=Image.new("RGBA",(tw,th))
+        sd=ImageDraw.Draw(shine)
+        center=-60+(tw+120)*k/60
+        for x in range(tw):
+            glint=math.exp(-((x-center)/27)**2)
+            color=tuple(round(a+(b-a)*glint) for a,b in zip((192,119,255),(255,247,255)))
+            sd.line((x,0,x,th),fill=(*color,255))
+        shine.putalpha(glyph)
+        tile.alpha_composite(shine)
+        counter_tiles.append(tile)
+    # Only the counter overlay changes; the original background remains intact.
+    def counter_overlay(im,t):
+        phase=t%5.0
+        k=round(60*max(0,min(1,(phase-.7)/2.0)))
+        im.alpha_composite(counter_tiles[k],(tx,ty))
+        return im
+
     coords={}; last_label=-10
     # High-resolution, antialiased circular cells, all backed by authentic daily data.
     dot_cache={}
@@ -187,7 +224,7 @@ def render(snapshot,out):
         return s
     ship=craft()
     delay=40
-    def render_frame(u,engine=True,pos=outbound,returning=False):
+    def render_frame(u,engine=True,pos=outbound,returning=False,elapsed=0.):
         x,y=pos(u)
         xa,ya=pos(max(0,u-.002)); xb,yb=pos(min(1,u+.002))
         angle=math.degrees(math.atan2(yb-ya,xb-xa))
@@ -218,6 +255,7 @@ def render(snapshot,out):
         sprite=sprite.resize((round(sprite.width*.36),round(sprite.height*.36)),Image.Resampling.LANCZOS)
         im.alpha_composite(sprite,(round(x-sprite.width/2),round(y-sprite.height/2)))
         im=Image.composite(im,base,inner)
+        counter_overlay(im,elapsed)
         im.putalpha(card_alpha)
         return im
     frames=[render_frame(0,False)]; durations=[3000]
@@ -226,11 +264,11 @@ def render(snapshot,out):
     for route,length in ((outbound,l1),(second,l2)):
         count=round(length/speed*1000/delay)
         for k in range(1,count+1):
-            frames.append(render_frame(k/count,pos=route)); durations.append(delay)
+            frames.append(render_frame(k/count,pos=route,elapsed=len(frames)*delay/1000)); durations.append(delay)
     # Re-enter from the left and brake into the dock, never pausing in the grid.
     count=round(l3/150*1000/delay)
     for k in range(1,count):
-        frames.append(render_frame(k/count,pos=inbound,returning=True)); durations.append(delay)
+        frames.append(render_frame(k/count,pos=inbound,returning=True,elapsed=len(frames)*delay/1000)); durations.append(delay)
     print(f"Flight legs: {l1:.1f}px, {l2:.1f}px, return {l3:.1f}px; scheduled {sum(durations)}ms",flush=True)
     out.mkdir(parents=True,exist_ok=True)
     path=out/"contribution-arcade.webp"
@@ -255,7 +293,7 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--user",default="mtsk-studio")
     parser.add_argument("--out",type=Path,required=True)
-    args=parser.parse_args();snapshot=fetch_lifetime(args.user);snapshot["renderer_version"]=10
+    args=parser.parse_args();snapshot=fetch_lifetime(args.user);snapshot["renderer_version"]=11
     old=args.out/"calendar.json"
     if old.exists() and (args.out/"contribution-arcade.webp").exists() and json.loads(old.read_text(encoding="utf-8"))==snapshot:
         print("Calendar unchanged; no update needed.")
