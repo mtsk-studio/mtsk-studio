@@ -1,3 +1,6 @@
+<!-- MTSK-BLACK-BACKGROUND-EXPERIMENT -->
+<div style='background-color:#000000;color:#ffffff;' bgcolor='#000000'>
+
 <picture>
   <source media="(max-width: 767px)" type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/monolith-relay-mobile.avif">
   <source type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/monolith-relay-standard.avif">
@@ -41,3 +44,5 @@ Independent software, experiments and creative systems. Each project below links
 ---
 
 <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/arcade-output/contribution-arcade.webp?v=13" width="100%" alt="Animated GitHub contribution calendar, real GitHub contribution data and all-time public contribution total.">
+
+</div>
