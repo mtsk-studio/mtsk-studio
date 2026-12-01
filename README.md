@@ -32,7 +32,7 @@ Independent software, experiments and creative systems. Each project below links
 
 ### 1. The Vault
 
-<a href="https://github.com/mtsk-studio/The-Vault"><img src="assets/the-vault-cover-v3.png" width="100%" alt="The Vault  -  discontinued Android hobby project, source only"></a>
+<a href="https://github.com/mtsk-studio/The-Vault"><img src="assets/the-vault-cover-v3.png" width="100%" alt="The Vault  -  discontinued Android hobby project"></a>
 
 ---
 
