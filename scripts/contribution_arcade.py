@@ -44,13 +44,24 @@ def fetch(user, year=None):
     assert all((b-a).days==1 for a,b in zip(dates,dates[1:]))
     return {"user":user,"days":result}
 
-def fetch_lifetime(user):
+def fetch_lifetime(user, cached=None):
     # Use public contribution data, avoiding private information and double counting.
     snapshot=fetch(user)
-    req=urllib.request.Request(f"https://api.github.com/users/{user}",
-        headers={"User-Agent":"MTSK-Studio-contribution-arcade/1.0","Accept":"application/vnd.github+json"})
-    with urllib.request.urlopen(req,timeout=30) as response:
-        created=dt.date.fromisoformat(json.load(response)["created_at"][:10])
+    # Account creation is immutable. Reuse the previously validated public date
+    # for this account so routine refreshes do not consume REST API rate limits.
+    created=None
+    if isinstance(cached,dict) and cached.get("user")==user:
+        try:
+            candidate=dt.date.fromisoformat(cached["account_created"])
+            if candidate<=dt.date.today():
+                created=candidate
+        except (KeyError,TypeError,ValueError):
+            pass
+    if created is None:
+        req=urllib.request.Request(f"https://api.github.com/users/{user}",
+            headers={"User-Agent":"MTSK-Studio-contribution-arcade/1.0","Accept":"application/vnd.github+json"})
+        with urllib.request.urlopen(req,timeout=30) as response:
+            created=dt.date.fromisoformat(json.load(response)["created_at"][:10])
     first=dt.date.fromisoformat(snapshot["days"][0]["date"])
     previous={}
     for year in range(created.year,first.year+1):
@@ -287,8 +298,13 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--user",default="mtsk-studio")
     parser.add_argument("--out",type=Path,required=True)
-    args=parser.parse_args();snapshot=fetch_lifetime(args.user);snapshot["renderer_version"]=13
+    args=parser.parse_args()
     old=args.out/"calendar.json"
-    if old.exists() and (args.out/"contribution-arcade.webp").exists() and json.loads(old.read_text(encoding="utf-8"))==snapshot:
+    try:
+        cached=json.loads(old.read_text(encoding="utf-8")) if old.exists() else None
+    except (OSError,ValueError):
+        cached=None
+    snapshot=fetch_lifetime(args.user,cached);snapshot["renderer_version"]=13
+    if (args.out/"contribution-arcade.webp").exists() and cached==snapshot:
         print("Calendar unchanged; no update needed.")
     else:render(snapshot,args.out)
