@@ -10,7 +10,7 @@ Independent software, experiments and creative systems. Each project below links
 
 ### 6. 404
 
-<a href="https://github.com/mtsk-studio/404"><img src="assets/404-cover-animated-v2.webp" width="100%" alt="404 - Not Found, Reimagined. Animated Neon Void sculpture with rotating gyroscope."></a>
+<a href="https://github.com/mtsk-studio/404"><img src="assets/404-cover-animated-v3.webp" width="100%" alt="404 - Not Found, Reimagined. Animated Neon Void sculpture with rotating gyroscope."></a>
 
 ### 5. Off-Axis Studio
 

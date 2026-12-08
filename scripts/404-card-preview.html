@@ -7,10 +7,10 @@ html,body{margin:0;min-height:100%;background:#0d1117;color:#e6edf3;font-family:
 body{display:grid;min-height:100vh;place-items:center;padding:24px}
 .preview{width:min(1440px,100%);container-type:inline-size}
 .project{position:relative;aspect-ratio:1440/370;overflow:hidden;border-radius:1.667cqw;border:2px solid #39545e;background:#030607;isolation:isolate}
-#card{position:absolute;inset:0 0 0 53%;overflow:hidden;background:#010304}
+#card{position:absolute;inset:0;overflow:hidden;background:#010304}
 canvas{width:100%;height:100%;display:block;touch-action:none}
-#card:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#030607,transparent 24%),radial-gradient(ellipse at 65% 50%,transparent 55%,#03060766)}
-.copy{position:absolute;inset:0;pointer-events:none;padding:0 3.82cqw;background:linear-gradient(90deg,#080c12 0%,#080c12 43%,#080c12d9 49%,transparent 65%)}
+#card:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 65% 50%,transparent 55%,#03060744)}
+.copy{position:absolute;inset:0;pointer-events:none;padding:0 3.82cqw;background:linear-gradient(90deg,rgba(3,6,10,.48) 0%,rgba(3,6,10,.34) 38%,rgba(3,6,10,.08) 55%,transparent 65%)}
 .label,.title,.subtitle,.description,.footer,.line{position:absolute;left:3.681cqw;margin:0}
 .label{top:9.8%;color:#c4dce3;font-size:1.32cqw;font-weight:700;letter-spacing:.025cqw;line-height:1.2}
 .title{top:25.5%;font-size:5.278cqw;font-weight:700;letter-spacing:0;line-height:1;color:#f3f6fa}
@@ -306,7 +306,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
     vec3 lc = core-vW; float dc = length(lc);
     c += vec3(.08,.55,.65)*max(dot(n,lc/dc),0.)*(1.1+.5*pulse)/(1.+dc*dc*.3);
     if (n.y > .5) {
-      float sx = max(abs(vW.x)-box.x,0.), sz = max(abs(vW.z-box.z)-box.w,0.);
+      float sx = max(abs(vW.x-core.x)-box.x,0.), sz = max(abs(vW.z-box.z)-box.w,0.);
       float sh = exp(-(sx*sx+sz*sz)*.7);
       c *= 1.-.7*sh*clamp(1.6/(box.y-vW.y+.8),0.,1.);
     }
@@ -366,7 +366,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 
   // ---------- layout: center the sculpture in the full viewport ----------
   const D = 24, Z_OBJ = 6, DEPTH = 70, HALF_W = 8.95, HALF_H = 3.5;
-  const layout = {S:.3, y:0};
+  const layout = {S:.3, x:0, y:0};
   function relayout() {
     const w = card.clientWidth, h = card.clientHeight;
     if (!w || !h) return;
@@ -375,10 +375,13 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
     H = 3; W = H*w/h;
     const k = D/(D+Z_OBJ);
     // Fit the whole sculpture, leaving room for animated geometry and parallax.
-    const s = min(.80*H/(HALF_H*k), .84*W/(HALF_W*k), (H-.25)/HALF_H, W*.94/HALF_W);
+    const sceneW = W*.47;
+    const s = min(.80*H/(HALF_H*k), .84*sceneW/(HALF_W*k), (H-.25)/HALF_H, sceneW*.94/HALF_W);
     const scale = 1.02;
     layout.S = max(s*scale,.001);
+    layout.x = W*.53;
     layout.y = 0;
+    eye[0] = layout.x;
     if (vaos) roomVao = meshVao(chamberData(W,H,DEPTH), roomVao);
     gl.viewport(0,0,canvas.width,canvas.height);
     if (!running) draw(simTime);
@@ -409,7 +412,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
   function updateEye(ph, dt) {
     autoAmp += ((look.active ? .3 : 1) - autoAmp)*(1-Math.exp(-dt*2));
     const ax = reduceMotion.matches ? 0 : min(.65, W*.12), ay = reduceMotion.matches ? 0 : min(.26, H*.12);
-    const tx = autoAmp*ax*sin(ph) + (look.active ? look.x*W*.12 : 0);
+    const tx = layout.x + autoAmp*ax*sin(ph) + (look.active ? look.x*W*.47*.12 : 0);
     const ty = autoAmp*ay*sin(2*ph+.6) + (look.active ? look.y*H*.15 : 0);
     const f = 1-Math.exp(-dt*(look.active ? 6 : 3));
     eye[0] += (tx-eye[0])*f; eye[1] += (ty-eye[1])*f; eye[2] = D + .6*cos(ph);
@@ -423,9 +426,9 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
     const ph = (((seconds%PERIOD)+PERIOD)%PERIOD)/PERIOD*TAU;
     const pulse = .5+.5*sin(ph*4);
     const cam = windowCamera(eye);
-    const {S:sc, y} = layout;
-    const obj = comp(T(0,y,-Z_OBJ), S(sc));
-    const core = [0,y,-Z_OBJ];
+    const {S:sc, x, y} = layout;
+    const obj = comp(T(x,y,-Z_OBJ), S(sc));
+    const core = [x,y,-Z_OBJ];
 
     gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
