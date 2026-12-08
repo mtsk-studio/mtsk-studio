@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>404 | Project 06 - Neon Void card preview</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#0d1117;color:#e6edf3;font-family:"Segoe UI",system-ui,sans-serif}
+body{display:grid;min-height:100vh;place-items:center;padding:24px}
+.preview{width:min(1440px,100%);container-type:inline-size}
+.project{position:relative;aspect-ratio:1440/370;overflow:hidden;border-radius:1.667cqw;border:2px solid #39545e;background:#030607;isolation:isolate}
+#card{position:absolute;inset:0 0 0 53%;overflow:hidden;background:#010304}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+#card:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#030607,transparent 24%),radial-gradient(ellipse at 65% 50%,transparent 55%,#03060766)}
+.copy{position:absolute;inset:0;pointer-events:none;padding:0 3.82cqw;background:linear-gradient(90deg,#080c12 0%,#080c12 43%,#080c12d9 49%,transparent 65%)}
+.label,.title,.subtitle,.description,.footer,.line{position:absolute;left:3.82cqw;margin:0}
+.label{top:9.8%;color:#72dbe8;font-size:1.32cqw;font-weight:700;letter-spacing:.26cqw}
+.title{top:17%;font-size:6.7cqw;font-weight:750;letter-spacing:-.24cqw;line-height:1;color:#f3f6fa}
+.subtitle{top:47.5%;font-size:2.22cqw;color:#b9c9d9;line-height:1.15;font-weight:500}
+.line{top:62.7%;width:6.95cqw;height:3px;border-radius:2px;background:linear-gradient(90deg,#57deed,#679fae)}
+.description{top:68%;font-size:1.75cqw;color:#c4cdd8;line-height:1.2;white-space:nowrap}
+.footer{top:87%;font-size:1.25cqw;font-weight:650;letter-spacing:.08cqw;color:#8ca7b9;display:flex;align-items:center;gap:.65cqw}
+.footer:before{content:"";width:.62cqw;height:.62cqw;border-radius:50%;background:#65d9e7}
+.fallback{display:none;position:absolute;inset:0;place-items:center;font-size:10cqw;color:#3fe3ee}.nogl .fallback{display:grid}.nogl canvas{display:none}
+.note{font-size:12px;color:#8794a4;margin:16px 0 0;text-align:center}
+</style></head><body><main class="preview">
+<section class="project" aria-label="Project 06: 404, Not Found, Reimagined">
+<div id="card"><canvas id="scene" role="img" aria-label="Original Neon Void 3D sculpture with rotating gyroscope"></canvas><div class="fallback">404</div></div>
+<div class="copy"><p class="label">PROJECT 06</p><h1 class="title">404</h1><p class="subtitle">Not Found, Reimagined.</p><div class="line"></div><p class="description">Immersive 3D designs and interactive error pages.</p><p class="footer">HTML / WEBGL / CREATIVE EXPERIMENTS</p></div>
+</section><p class="note">Live WebGL preview &middot; Original Neon Void geometry &middot; Project 06 &middot; Not published</p></main>
+<script>
+(() => {
+  'use strict';
+  const card = document.getElementById('card');
+  const canvas = document.getElementById('scene');
+  const gl = canvas.getContext('webgl2', {antialias:true, alpha:false, depth:true, powerPreference:'high-performance'});
+  if (!gl) { card.classList.add('nogl'); return; }
+
+  const TAU = Math.PI * 2, PERIOD = 16, FPS = 60;
+  const {sin, cos, min, max, hypot, PI} = Math;
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // ---------- small linear algebra (column-major 4x4) ----------
+  const sub = (a,b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+  const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  const dot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const unit = a => { const l = hypot(a[0],a[1],a[2]) || 1; return [a[0]/l, a[1]/l, a[2]/l]; };
+  const T = (x=0,y=0,z=0) => [1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1];
+  const S = s => [s,0,0,0, 0,s,0,0, 0,0,s,0, 0,0,0,1];
+  const rotX = a => [1,0,0,0, 0,cos(a),sin(a),0, 0,-sin(a),cos(a),0, 0,0,0,1];
+  const rotY = a => [cos(a),0,-sin(a),0, 0,1,0,0, sin(a),0,cos(a),0, 0,0,0,1];
+  const rotZ = a => [cos(a),sin(a),0,0, -sin(a),cos(a),0,0, 0,0,1,0, 0,0,0,1];
+  const I = T();
+  function mul(a,b) {
+    const o = new Float32Array(16);
+    for (let c=0;c<4;c++) for (let r=0;r<4;r++) {
+      let s = 0; for (let k=0;k<4;k++) s += a[4*k+r]*b[4*c+k]; o[4*c+r] = s;
+    }
+    return o;
+  }
+  const comp = (...m) => m.reduce(mul);
+  const pt = (m,p,w) => [0,1,2].map(i => m[i]*p[0]+m[4+i]*p[1]+m[8+i]*p[2]+w*m[12+i]);
+
+  // Fixed aperture, moving eye: the screen rectangle (±W, ±H, 0) always maps to the canvas edges.
+  let W = 5.3, H = 3;
+  function windowCamera(eye) {
+    const [x,y,d] = eye, near = .3, far = 140;
+    const P = [d/W,0,0,0, 0,d/H,0,0, -x/W,-y/H,-(far+near)/(far-near),-1, 0,0,-2*near*far/(far-near),0];
+    return mul(P, T(-x,-y,-d));
+  }
+
+  // ---------- procedural geometry: [pos3, normal3, finish4]; finish.a = roughness, 2 = emissive, 3 = crystal ----------
+  const M = {
+    gun:[.2,.24,.27,.3], steel:[.22,.27,.31,.5], silver:[.74,.8,.84,.2], brass:[.86,.52,.22,.32],
+    gold:[.96,.74,.38,.28], ceramic:[.82,.85,.82,.72], carbon:[.03,.04,.045,.6],
+    lume:[.22,.95,1,2], amber:[1,.5,.12,2], crystal:[.3,.9,1,3]
+  };
+  function quad(mesh,p,mat,m,ns) {
+    const f = unit(cross(sub(p[1],p[0]), sub(p[2],p[0])));
+    const n = ns || [f,f,f,f];
+    const v = p.map((q,i) => [...pt(m,q,1), ...unit(pt(m,n[i],0)), ...mat]);
+    for (const i of [0,1,2,0,2,3]) mesh.push(...v[i]);
+  }
+  function tri(mesh,a,b,c,mat,m) {
+    let n = unit(cross(sub(b,a), sub(c,a)));
+    const cen = [(a[0]+b[0]+c[0])/3, (a[1]+b[1]+c[1])/3, (a[2]+b[2]+c[2])/3];
+    if (dot(n,cen) < 0) n = n.map(x => -x);
+    const wn = unit(pt(m,n,0));
+    for (const q of [a,b,c]) mesh.push(...pt(m,q,1), ...wn, ...mat);
+  }
+  // Box with 45° chamfers on every edge: 6 faces, 12 edge strips, 8 corner triangles.
+  function chamferBox(mesh,hx,hy,hz,c,faceMat,edgeMat,m=I) {
+    const Hh = [hx,hy,hz], In = [hx-c,hy-c,hz-c];
+    for (let dx=-1;dx<=1;dx++) for (let dy=-1;dy<=1;dy++) for (let dz=-1;dz<=1;dz++) {
+      const d = [dx,dy,dz], axes = [0,1,2].filter(i => d[i]), free = [0,1,2].filter(i => !d[i]);
+      if (!axes.length) continue;
+      const n = unit(d);
+      if (axes.length === 1) {
+        const a = axes[0], [f1,f2] = free;
+        const loop = [[-1,-1],[1,-1],[1,1],[-1,1]].map(([s1,s2]) => {
+          const p = [0,0,0]; p[a] = d[a]*Hh[a]; p[f1] = s1*In[f1]; p[f2] = s2*In[f2]; return p; });
+        quad(mesh,loop,faceMat,m,[n,n,n,n]);
+      } else if (axes.length === 2) {
+        const [a,b] = axes, f = free[0];
+        const mk = (useA,s) => { const p = [0,0,0];
+          p[a] = d[a]*(useA?Hh[a]:In[a]); p[b] = d[b]*(useA?In[b]:Hh[b]); p[f] = s*In[f]; return p; };
+        quad(mesh,[mk(1,-1),mk(0,-1),mk(0,1),mk(1,1)],edgeMat,m,[n,n,n,n]);
+      } else {
+        const corner = i => [0,1,2].map(k => d[k]*(k===i?Hh[k]:In[k]));
+        tri(mesh,corner(0),corner(1),corner(2),edgeMat,m);
+      }
+    }
+  }
+  const polar = (a,r,z) => [r*cos(a), r*sin(a), z];
+  // Revolve a closed bevelled (r,z) profile around the local Z axis; partial sweeps get end caps.
+  function revolve(mesh,profile,mat,m=I,start=0,span=TAU,steps=72) {
+    for (let j=0;j<profile.length;j++) {
+      const [r,z] = profile[j], [rr,zz] = profile[(j+1)%profile.length];
+      if (r === 0 && rr === 0) continue;
+      const l = hypot(zz-z, r-rr) || 1, nr = (zz-z)/l, nz = (r-rr)/l;
+      for (let i=0;i<steps;i++) {
+        const a = start+span*i/steps, b = start+span*(i+1)/steps;
+        quad(mesh,[polar(a,r,z),polar(b,r,z),polar(b,rr,zz),polar(a,rr,zz)],mat,m,
+          [polar(a,nr,nz),polar(b,nr,nz),polar(b,nr,nz),polar(a,nr,nz)]);
+      }
+    }
+    if (span < TAU-.001) for (const [ang,sg] of [[start,-1],[start+span,1]]) {
+      const mid = profile.reduce((v,p) => [v[0]+p[0]/profile.length, v[1]+p[1]/profile.length],[0,0]);
+      const center = polar(ang,...mid), n = [-sg*sin(ang), sg*cos(ang), 0];
+      for (let k=0;k<profile.length;k++) quad(mesh,[center,polar(ang,...profile[k]),
+        polar(ang,...profile[(k+1)%profile.length]),center],mat,m,[n,n,n,n]);
+    }
+  }
+  function ring(mesh,inner,outer,half,bevel,mat,m=I,start=0,span=TAU,steps=72) {
+    revolve(mesh,[[outer-bevel,-half],[outer,-half+bevel],[outer,half-bevel],[outer-bevel,half],
+      [inner+bevel,half],[inner,half-bevel],[inner,-half+bevel],[inner+bevel,-half]],mat,m,start,span,steps);
+  }
+  function disc(mesh,r,half,mat,m=I,n=28) {
+    revolve(mesh,[[r*.9,-half],[r,-half*.7],[r,half*.7],[r*.9,half],[0,half],[0,-half]],mat,m,0,TAU,n);
+  }
+
+  // The "4" glyph, 5×7 cells. Cubes get lume or amber insets by a fixed hash.
+  const FOUR = ['#..#.','#..#.','#..#.','#####','...#.','...#.','...#.'];
+  const DIGIT_X = 6.25;
+  const cells = [];
+  for (const [di,cx] of [[0,-DIGIT_X],[1,DIGIT_X]]) FOUR.forEach((row,r) => [...row].forEach((ch,c) => {
+    if (ch !== '#') return;
+    const h = (r*7 + c*13 + di*29) % 11;
+    cells.push({pos:[cx+(c-2), 3-r, 0], kind: h===3 ? 2 : (h===0||h===7) ? 1 : 0,
+      freq: 1 + ((r+c+di)%3), seed: (r*1.7 + c*2.3 + di*4.1) % TAU, digit: di});
+  }));
+
+  function buildCube(kind) {
+    const m = [];
+    chamferBox(m,.45,.45,.42,.075,M.gun,M.silver);
+    if (kind) {
+      const inset = kind === 2 ? M.amber : M.lume;
+      chamferBox(m,.2,.2,.03,.012,inset,inset,T(0,0,.43));
+      chamferBox(m,.27,.27,.012,.006,M.carbon,M.steel,T(0,0,.418));
+    }
+    return m;
+  }
+  function buildOuter() {
+    const o = [];
+    ring(o,2.85,3.3,.3,.07,M.steel);
+    for (const s of [-1,1]) {
+      const face = T(0,0,s*.3);
+      ring(o,2.9,2.95,.02,.008,M.gold,face);
+      for (let i=0;i<12;i++) ring(o,3.02,3.24,.03,.012,M.ceramic,face,i*TAU/12+.03,TAU/12-.06,8);
+    }
+    for (let i=0;i<48;i++) ring(o,3.29,3.345,.06,.012,i%12===0?M.amber:M.silver,I,TAU*i/48-.015,.03,2);
+    for (const s of [-1,1]) {
+      const m = comp(T(s*2.65,0,0), rotY(PI/2));
+      disc(o,.15,.22,M.steel,m);
+      for (const e of [-1,1]) disc(o,.19,.035,M.brass,mul(m,T(0,0,e*.2)));
+    }
+    return o;
+  }
+  function buildGimbal() {
+    const g = [];
+    ring(g,2.05,2.45,.24,.07,M.brass);
+    for (const s of [-1,1]) {
+      const face = T(0,0,s*.24);
+      for (let i=0;i<8;i++) {
+        const a = i*TAU/8+.06;
+        ring(g,2.12,2.38,.02,.008,M.steel,face,a,TAU/8-.12,10);
+        ring(g,2.2,2.3,.026,.008,i%2?M.gold:M.lume,face,a+.2,.2,4);
+      }
+    }
+    for (const s of [-1,1]) {
+      const m = comp(T(0,s*1.9,0), rotX(-PI/2));
+      disc(g,.13,.2,M.silver,m);
+      disc(g,.17,.03,M.brass,mul(m,T(0,0,s*.0)));
+    }
+    return g;
+  }
+  function buildRotor() {
+    const r = [];
+    ring(r,1.35,1.72,.32,.08,M.silver);
+    for (const s of [-1,1]) {
+      const face = T(0,0,s*.32);
+      ring(r,1.41,1.45,.016,.006,M.carbon,face);
+      for (let i=0;i<24;i++) ring(r,1.52,1.66,.02,.006,i%6===0?M.amber:i%2?M.carbon:M.lume,face,i*TAU/24,.11,3);
+    }
+    for (const s of [-1,1]) disc(r,.06,.2,M.steel,comp(T(0,s*1.18,0),rotX(-PI/2)),14);
+    return r;
+  }
+  function buildCrystal() {
+    const c = [], N = 6, rr = .52, yh = .24, top = [0,1.02,0], bot = [0,-1.02,0];
+    const band = y => Array.from({length:N}, (_,i) => polar(i*TAU/N,rr,0)).map(p => [p[0],y,p[1]]);
+    const A = band(yh), B = band(-yh);
+    for (let i=0;i<N;i++) {
+      const j = (i+1)%N;
+      tri(c,top,A[i],A[j],M.crystal,I);
+      tri(c,bot,B[j],B[i],M.crystal,I);
+      const n = unit([(A[i][0]+A[j][0])/2, 0, (A[i][2]+A[j][2])/2]);
+      quad(c,[A[i],B[i],B[j],A[j]],M.crystal,I,[n,n,n,n]);
+    }
+    return c;
+  }
+  function chamberData(W,H,D) {
+    const m = [];
+    const Q = (a,b,c,d,n) => { for (const p of [a,b,c,a,c,d]) m.push(...p,...n,0,0,0,0); };
+    Q([-W,-H,0],[W,-H,0],[W,-H,-D],[-W,-H,-D],[0,1,0]);
+    Q([-W,H,0],[-W,H,-D],[W,H,-D],[W,H,0],[0,-1,0]);
+    Q([-W,-H,0],[-W,-H,-D],[-W,H,-D],[-W,H,0],[1,0,0]);
+    Q([W,-H,0],[W,H,0],[W,H,-D],[W,-H,-D],[-1,0,0]);
+    Q([-W,-H,-D],[W,-H,-D],[W,H,-D],[-W,H,-D],[0,0,1]);
+    return m;
+  }
+
+  // ---------- shaders ----------
+  const VS = `#version 300 es
+  layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aS;
+  uniform mat4 model, camera;
+  out vec3 vW, vN; out vec4 vS;
+  void main(){ vec4 p = model*vec4(aP,1.); vW = p.xyz; vN = mat3(model)*aN; vS = aS; gl_Position = camera*p; }`;
+
+  const TONE = `vec3 tone(vec3 c){ return clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.); }`;
+
+  const MESH_FS = `#version 300 es
+  precision highp float;
+  in vec3 vW, vN; in vec4 vS;
+  uniform vec3 eye, core; uniform float phase, pulse;
+  out vec4 o;
+  ${TONE}
+  const vec3 KEY = normalize(vec3(-.35,.75,.55));
+  vec3 env(vec3 r){
+    float h = 1.-abs(r.y);
+    vec3 c = vec3(.006,.02,.026);
+    c += vec3(.05,.42,.46)*pow(h,8.)*.7;
+    c += vec3(.05,.42,.46)*.22*smoothstep(.93,1.,abs(sin(r.x*14.+r.z*3.)))*h;
+    c += vec3(1.,.97,.92)*pow(max(dot(r,KEY),0.),24.)*1.5;
+    c += vec3(1.,.55,.2)*pow(max(dot(r,normalize(vec3(.85,.05,.45))),0.),28.)*.45;
+    return c;
+  }
+  void main(){
+    vec3 n = normalize(vN), v = normalize(eye-vW);
+    float a = vS.a; vec3 base = vS.rgb;
+    float fog = exp(-max(-vW.z,0.)*.018);
+    vec3 coreCol = vec3(.25,.95,1.)*(.75+.5*pulse);
+    if (a > 1.5 && a < 2.5) { o = vec4(tone(base*(1.25+.55*pulse))*fog,1.); return; }
+    vec3 r = reflect(-v,n);
+    float fr = pow(1.-clamp(dot(n,v),0.,1.),5.);
+    if (a > 2.5) {
+      vec3 c = mix(vec3(.04,.45,.55),vec3(.75,1.,1.),fr) + env(r)*.7;
+      c += coreCol*.55*(.6+.4*sin(phase*6.+vW.y*7.));
+      o = vec4(tone(c)*fog,1.); return;
+    }
+    vec3 lc = core-vW; float dc = length(lc); lc /= dc;
+    float att = 1.8/(1.+dc*dc*.35);
+    float rough = clamp(a,.05,1.);
+    vec3 hv = normalize(KEY+v);
+    float sp = pow(max(dot(n,hv),0.),mix(220.,10.,rough))*mix(2.4,.25,rough);
+    vec3 spec = mix(base,vec3(1.),.22);
+    vec3 c = base*(.05+.3*max(dot(n,KEY),0.));
+    c += env(r)*spec*mix(1.1,.25,rough);
+    c += spec*sp;
+    c += coreCol*(base*.5 + spec*.6*pow(max(dot(r,lc),0.),mix(60.,6.,rough)))*att*max(dot(n,lc),0.);
+    c += env(r)*fr*.35;
+    o = vec4(tone(c)*fog,1.);
+  }`;
+
+  const ROOM_FS = `#version 300 es
+  precision highp float;
+  in vec3 vW, vN; in vec4 vS;
+  uniform vec3 core; uniform vec4 box; uniform float phase, pulse, cell;
+  out vec4 o;
+  ${TONE}
+  float gridLine(float c, float w){
+    float dx = max(fwidth(c),1e-4), d = abs(fract(c+.5)-.5);
+    return (1.-smoothstep(0.,max(dx,w),d))*min(1.,w/dx);
+  }
+  void main(){
+    vec3 n = normalize(vN);
+    float d = max(-vW.z,0.);
+    float fog = exp(-d*.05)*(1.-smoothstep(32.,58.,d));
+    vec3 c = vec3(.006,.018,.024);
+    if (abs(n.z) > .5) { o = vec4(c*.25,1.); return; }
+    bool hor = abs(n.y) > .5;
+    float u = (hor ? vW.x : vW.y)/cell;
+    float v = log(1.+.06*d)/.045;
+    float lu = gridLine(u,.02), lv = gridLine(v,.02);
+    float g = max(lu,lv);
+    float wave = .5+.5*cos(.55*d - phase*3.);
+    c += vec3(.06,.58,.64)*g*(.3+.7*wave*wave);
+    c += vec3(.55,1.,1.)*lu*lv*.5;
+    vec3 lc = core-vW; float dc = length(lc);
+    c += vec3(.08,.55,.65)*max(dot(n,lc/dc),0.)*(1.1+.5*pulse)/(1.+dc*dc*.3);
+    if (n.y > .5) {
+      float sx = max(abs(vW.x)-box.x,0.), sz = max(abs(vW.z-box.z)-box.w,0.);
+      float sh = exp(-(sx*sx+sz*sz)*.7);
+      c *= 1.-.7*sh*clamp(1.6/(box.y-vW.y+.8),0.,1.);
+    }
+    o = vec4(tone(c*fog),1.);
+  }`;
+
+  const GLOW_VS = `#version 300 es
+  layout(location=0) in vec2 aQ;
+  uniform mat4 camera; uniform vec3 center; uniform float size;
+  out vec2 vQ;
+  void main(){ vQ = aQ; gl_Position = camera*vec4(center+vec3(aQ*size,0.),1.); }`;
+  const GLOW_FS = `#version 300 es
+  precision highp float;
+  in vec2 vQ; uniform vec3 color; out vec4 o;
+  void main(){ float r = length(vQ); float a = exp(-r*r*6.)*.6 + exp(-r*3.5)*.22; a *= 1.-smoothstep(.8,1.,r); o = vec4(color*a,1.); }`;
+
+  // ---------- GL resources (rebuilt on context restore) ----------
+  let progs, vaos, roomVao = null;
+  function compile(vs,fs) {
+    const p = gl.createProgram();
+    for (const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]) {
+      const s = gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p,s);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
+    const u = {}, n = gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);
+    for (let i=0;i<n;i++) { const name = gl.getActiveUniform(p,i).name; u[name] = gl.getUniformLocation(p,name); }
+    return {p,u};
+  }
+  function meshVao(data, old) {
+    if (old) { gl.deleteBuffer(old.buf); gl.deleteVertexArray(old.vao); }
+    const vao = gl.createVertexArray(), buf = gl.createBuffer();
+    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,3,gl.FLOAT,false,40,0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1,3,gl.FLOAT,false,40,12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2,4,gl.FLOAT,false,40,24);
+    gl.bindVertexArray(null);
+    return {vao,buf,count:data.length/10};
+  }
+  function init() {
+    progs = {mesh:compile(VS,MESH_FS), room:compile(VS,ROOM_FS), glow:compile(GLOW_VS,GLOW_FS)};
+    vaos = {
+      cube:[0,1,2].map(k => meshVao(buildCube(k))),
+      outer:meshVao(buildOuter()), gimbal:meshVao(buildGimbal()), rotor:meshVao(buildRotor()), crystal:meshVao(buildCrystal())
+    };
+    const gv = gl.createVertexArray(), gb = gl.createBuffer();
+    gl.bindVertexArray(gv); gl.bindBuffer(gl.ARRAY_BUFFER,gb);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]),gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+    gl.bindVertexArray(null);
+    vaos.glow = {vao:gv,count:6};
+    roomVao = null;
+  }
+
+  // ---------- layout: center the sculpture in the full viewport ----------
+  const D = 24, Z_OBJ = 6, DEPTH = 70, HALF_W = 8.95, HALF_H = 3.5;
+  const layout = {S:.3, y:0};
+  function relayout() {
+    const w = card.clientWidth, h = card.clientHeight;
+    if (!w || !h) return;
+    const dpr = min(window.devicePixelRatio || 1, 2, 2400/w, 2400/h, Math.sqrt(2600000/(w*h)));
+    canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr);
+    H = 3; W = H*w/h;
+    const k = D/(D+Z_OBJ);
+    // Fit the whole sculpture, leaving room for animated geometry and parallax.
+    const s = min(.80*H/(HALF_H*k), .84*W/(HALF_W*k), (H-.25)/HALF_H, W*.94/HALF_W);
+    const scale = 1.02;
+    layout.S = max(s*scale,.001);
+    layout.y = 0;
+    if (vaos) roomVao = meshVao(chamberData(W,H,DEPTH), roomVao);
+    gl.viewport(0,0,canvas.width,canvas.height);
+    if (!running) draw(simTime);
+  }
+
+  // ---------- virtual camera: automatic motion and mouse/touch parallax ----------
+  const look = {x:0, y:0, active:false, mode:'none'};
+  const eye = [0,0,D];
+  let autoAmp = 1;
+  function setFromClient(cx,cy) {
+    const r = card.getBoundingClientRect();
+    look.x = max(-1.2, min(1.2, ((cx-r.left)/r.width)*2-1));
+    look.y = max(-1.2, min(1.2, -(((cy-r.top)/r.height)*2-1)));
+  }
+  window.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse') { look.active = true; look.mode = 'mouse'; setFromClient(e.clientX,e.clientY); }
+  }, {passive:true});
+  document.documentElement.addEventListener('mouseleave', () => { if (look.mode === 'mouse') look.active = false; });
+  canvas.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse') return;
+    look.active = true; look.mode = 'touch'; setFromClient(e.clientX,e.clientY);
+    canvas.setPointerCapture?.(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => { if (look.mode === 'touch' && look.active) setFromClient(e.clientX,e.clientY); });
+  for (const ev of ['pointerup','pointercancel']) canvas.addEventListener(ev, () => { if (look.mode === 'touch') look.active = false; });
+
+  // ---------- render ----------
+  function updateEye(ph, dt) {
+    autoAmp += ((look.active ? .3 : 1) - autoAmp)*(1-Math.exp(-dt*2));
+    const ax = reduceMotion.matches ? 0 : min(.65, W*.12), ay = reduceMotion.matches ? 0 : min(.26, H*.12);
+    const tx = autoAmp*ax*sin(ph) + (look.active ? look.x*W*.12 : 0);
+    const ty = autoAmp*ay*sin(2*ph+.6) + (look.active ? look.y*H*.15 : 0);
+    const f = 1-Math.exp(-dt*(look.active ? 6 : 3));
+    eye[0] += (tx-eye[0])*f; eye[1] += (ty-eye[1])*f; eye[2] = D + .6*cos(ph);
+  }
+  function drawMesh(m, model) {
+    gl.uniformMatrix4fv(progs.mesh.u.model,false,model);
+    gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES,0,m.count);
+  }
+  function draw(seconds) {
+    if (!progs || !roomVao) return;
+    const ph = (((seconds%PERIOD)+PERIOD)%PERIOD)/PERIOD*TAU;
+    const pulse = .5+.5*sin(ph*4);
+    const cam = windowCamera(eye);
+    const {S:sc, y} = layout;
+    const obj = comp(T(0,y,-Z_OBJ), S(sc));
+    const core = [0,y,-Z_OBJ];
+
+    gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+
+    const R = progs.room;
+    gl.useProgram(R.p);
+    gl.uniformMatrix4fv(R.u.model,false,I); gl.uniformMatrix4fv(R.u.camera,false,cam);
+    gl.uniform3fv(R.u.core,core); gl.uniform1f(R.u.phase,ph); gl.uniform1f(R.u.pulse,pulse); gl.uniform1f(R.u.cell,H/4);
+    gl.uniform4f(R.u.box, HALF_W*sc*.92, y-HALF_H*sc, -Z_OBJ, .9*sc+.2);
+    gl.bindVertexArray(roomVao.vao); gl.drawArrays(gl.TRIANGLES,0,roomVao.count);
+
+    const P = progs.mesh;
+    gl.useProgram(P.p);
+    gl.uniformMatrix4fv(P.u.camera,false,cam);
+    gl.uniform3fv(P.u.eye,eye); gl.uniform3fv(P.u.core,core);
+    gl.uniform1f(P.u.phase,ph); gl.uniform1f(P.u.pulse,pulse);
+
+    for (const c of cells) {
+      const pop = Math.pow(max(0,sin(ph*c.freq+c.seed)),8);
+      const bob = .13*sin(ph+c.digit*PI);
+      drawMesh(vaos.cube[c.kind], comp(obj, T(c.pos[0], c.pos[1]+bob, c.pos[2]+.85*pop), rotX(-.35*pop), rotZ(.12*pop)));
+    }
+    const outer = comp(obj, rotY(.34*sin(ph)), rotX(.1*sin(2*ph+1)));
+    const gimbal = mul(outer, rotX(ph));
+    const rotor = mul(gimbal, rotY(2*ph));
+    drawMesh(vaos.outer, outer);
+    drawMesh(vaos.gimbal, gimbal);
+    drawMesh(vaos.rotor, rotor);
+    drawMesh(vaos.crystal, comp(gimbal, rotY(-3*ph), S(1+.04*pulse)));
+
+    const G = progs.glow;
+    gl.useProgram(G.p);
+    gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE);
+    gl.uniformMatrix4fv(G.u.camera,false,cam);
+    gl.uniform3fv(G.u.center,core); gl.uniform1f(G.u.size,sc*(3.4+.4*pulse));
+    gl.uniform3f(G.u.color,.16,.62,.7);
+    gl.bindVertexArray(vaos.glow.vao); gl.drawArrays(gl.TRIANGLES,0,6);
+    gl.bindVertexArray(null);
+  }
+
+  // ---------- 30 fps scheduler, paused when hidden or off-screen ----------
+  let raf = 0, last = 0, simTime = 2.2, running = false, visible = true;
+  function tick(now) {
+    raf = requestAnimationFrame(tick);
+    if (now-last < 1000/FPS - 2) return;
+    const elapsed = last ? (now-last)/1000 : 1/FPS;
+    const dt = min(elapsed,.1);
+    last = now;
+    // The sculpture is the artwork: preserve its animation even with reduced motion.
+    // Slow the loop for that preference, rather than freezing every component.
+    simTime += min(elapsed,.5)*(reduceMotion.matches ? .35 : 1);
+    const ph = (((simTime%PERIOD)+PERIOD)%PERIOD)/PERIOD*TAU;
+    updateEye(ph, dt);
+    draw(simTime);
+    window.previewTime=simTime;
+  }
+  function start() { if (!running && visible && !document.hidden && !gl.isContextLost()) { running = true; last = 0; raf = requestAnimationFrame(tick); } }
+  function stop() { running = false; cancelAnimationFrame(raf); raf = 0; }
+  document.addEventListener('visibilitychange', () => document.hidden ? stop() : start());
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => { visible = es[0].isIntersecting; visible ? start() : stop(); }).observe(card);
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); stop(); });
+  canvas.addEventListener('webglcontextrestored', () => { init(); relayout(); start(); });
+
+  try { init(); } catch (err) { console.error(err); card.classList.add('nogl'); return; }
+  new ResizeObserver(relayout).observe(card);
+  relayout();
+  start();
+})();
+</script></body></html>
