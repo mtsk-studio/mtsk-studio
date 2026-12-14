@@ -16,9 +16,9 @@ I'm the developer behind **MTSK Studio**. I build Windows tools and interactive 
 
 <a href="https://github.com/mtsk-studio/profile-cards">
 <picture>
-  <source media="(max-width: 767px)" type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/dimensional-cards-mobile.avif">
-  <source type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/dimensional-cards.avif">
-  <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/dimensional-cards.webp" width="100%" alt="Profile Cards — animated Gyro Bloom preview for the collection of animated 2D, 3D and interactive cards">
+  <source media="(max-width: 767px)" type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/profile-cards-mobile.avif">
+  <source type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/profile-cards.avif">
+  <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/profile-cards.webp" width="100%" alt="Profile Cards — Mercury Typography, Gyro Bloom and Meridian Drift rotating through a stack of animated cards">
 </picture>
 </a>
 
