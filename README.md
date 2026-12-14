@@ -12,13 +12,13 @@ I'm the developer behind **MTSK Studio**. I build Windows tools and interactive 
 
 <a href="https://github.com/mtsk-studio/404"><img src="assets/404-cover-animated-v3.webp" width="100%" alt="404 - Not Found, Reimagined. Animated Neon Void sculpture with rotating gyroscope."></a>
 
-### 5. Dimensional Cards
+### 5. Profile Cards
 
-<a href="https://github.com/mtsk-studio/dimensional-cards">
+<a href="https://github.com/mtsk-studio/profile-cards">
 <picture>
   <source media="(max-width: 767px)" type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/dimensional-cards-mobile.avif">
   <source type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/dimensional-cards.avif">
-  <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/dimensional-cards.webp" width="100%" alt="Dimensional Cards — animated Gyro Bloom preview for the collection of 3D profile and website cards">
+  <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/dimensional-cards.webp" width="100%" alt="Profile Cards — animated Gyro Bloom preview for the collection of animated 2D, 3D and interactive cards">
 </picture>
 </a>
 
