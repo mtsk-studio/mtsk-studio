@@ -1,10 +1,8 @@
-<a href="https://mtsk-studio.github.io/profile-cards/mtsk.html" title="Open the interactive Mercury header">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/mtsk-studio/profile-cards/main/docs/mtsk-still-clear.webp">
-    <source type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/mtsk-mercury-v2.avif">
-    <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/mtsk-mercury-v2.webp" width="100%" alt="Silver MTSK Studio avatar and MTSK lettering. Open the interactive Mercury header.">
-  </picture>
-</a>
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/mtsk-studio/profile-cards/main/docs/mtsk-still-clear.webp">
+  <source type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/mtsk-mercury-v2.avif">
+  <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/mtsk-mercury-v2.webp" width="100%" alt="Silver MTSK Studio avatar and MTSK lettering.">
+</picture>
 
 ## Projects
 
