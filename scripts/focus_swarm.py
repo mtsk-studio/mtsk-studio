@@ -4,7 +4,7 @@ import math
 from PIL import Image,ImageDraw,ImageFont,ImageFilter,ImageChops
 
 ROOT=Path(__file__).resolve().parents[1]
-W,H=1200,386
+W,H=1200,426
 BG=(13,17,23)
 PALETTE=[(0,237,244),(160,245,55),(255,218,57),(255,151,55),(177,80,249),(250,75,171),(35,150,255),(96,231,187)]
 # Silhouette traced from the actual approved cyan cursor, including the concave rear and rounded tips.
@@ -37,106 +37,86 @@ def heading(im):
     d.text((89,12),'My Focus',font=font(32,True),fill=(234,239,247))
     d.line((28,64,1172,64),fill=(43,54,66),width=1)
     stamp(im,main,*dock)
-rows=[('Area','What I explore'),('Intelligent applications','AI-assisted workflows, automation and useful mobile experiences'),('Software engineering','Android apps, desktop utilities and developer tools'),('Interactive worlds','Games, procedural generation, real-time graphics and cinematic experiments')]
-ys=[84,140,211,282,352];xs=[28,367,1172]
-fills=[[(27,53,65),(28,48,66)],[(20,37,46),(21,35,46)],[(37,37,29),(35,35,30)],[(34,34,55),(32,35,56)]]
-accents=[(166,227,239),(119,201,191),(235,191,105),(185,170,246)]
-mask=Image.new('L',(W,H));ImageDraw.Draw(mask).rounded_rectangle((28,84,1172,352),radius=19,fill=255)
-fnt=[[font(25,True),font(25,True)]]+[[font(22,True),font(21)] for _ in range(3)]
-# Each agent constructs one cell, then types that cell's text.
+# Each row keeps its purpose visible while two cursors trace and type the tools.
+rows = [
+    ("Interactive Worlds", "Games, procedural scenes and real-time graphics",
+     "Three.js   /   WebGL   /   GLSL"),
+    ("Desktop and Mobile", "Windows utilities and Android apps",
+     "C#   /   .NET   /   Electron   ·   Kotlin   /   Jetpack Compose"),
+    ("Automation", "Developer tools and AI-assisted workflows",
+     "Python   /   GitHub Actions"),
+]
+accents = [(104,231,218), (255,202,111), (193,166,255)]
+fills = [(17,34,42), (33,31,27), (27,26,45)]
+labels, body, tools = font(27,True), font(26), font(23,True)
+arrows = [cursor(c,23) for c in accents]
+for name, description, stack in rows:
+    assert labels.getlength(name)<322
+    assert max(body.getlength(description), tools.getlength(stack))<745
+
 def state(t):
-    im=Image.new('RGBA',(W,H),(0,0,0,0));heading(im)
-    layer=Image.new('RGBA',(W,H));d=ImageDraw.Draw(layer);agents=[]
-    if t<0: t=99
-    for i in range(8):
-        r,c=divmod(i,2);x0,x1=xs[c],xs[c+1];y0,y1=ys[r],ys[r+1]
-        launch=.12+i*.055;arrival=launch+.85;build=arrival+1.12;type_start=build+.18
-        type_end=type_start+1.30+len(rows[r][c])*.008
-        ret=type_end+.24;done=ret+.85
-        origin=dock;target=(x0+2,y0+2)
-        if t>=arrival:
-            q=ease((t-arrival)/(build-arrival))
-            xx=x0+(x1-x0)*q;yy=y0+(y1-y0)*q
-            d.rectangle((x0,y0,xx,yy),fill=(*fills[r][c],255),outline=(82,97,113,255),width=2)
-            if r and c==0 and q>.95:d.rounded_rectangle((35,y0+18,39,y1-18),radius=2,fill=(*accents[r],255))
-        if t>=type_start:
-            label=rows[r][c];q=clamp((t-type_start)/(type_end-type_start));n=round(len(label)*q)
-            shown=label[:n];f=fnt[r][c];tx=x0+21;ty=(y0+y1)/2
-            color=accents[r] if r==0 or c==0 else (224,231,239)
-            # Fit the full string to the fixed table column, with no line wrapping.
-            while f.getlength(label)>x1-tx-20:f=font(f.size-1,r==0 or c==0)
-            d.text((tx,ty),shown,font=f,fill=(*color,255),anchor='lm')
-            if q<1:
-                caret=tx+f.getlength(shown)+2
-                if int(t*7)%2==0:d.line((caret,ty-12,caret,ty+12),fill=(*PALETTE[i],255),width=2)
-        if launch<=t<done:
-            if t<arrival:
-                q=ease((t-launch)/(arrival-launch));px,py=mix(origin,target,q);py-=22*math.sin(math.pi*q)
-            elif t<build:
-                q=ease((t-arrival)/(build-arrival));px,py=x0+(x1-x0)*q,y0+(y1-y0)*q
-            elif t<type_start:
-                q=ease((t-build)/(type_start-build));px,py=mix((x1,y1),(x0+21,(y0+y1)/2),q)
-            elif t<type_end:
-                f=fnt[r][c];label=rows[r][c]
-                while f.getlength(label)>x1-x0-41:f=font(f.size-1,r==0 or c==0)
-                q=clamp((t-type_start)/(type_end-type_start));px=x0+21+f.getlength(label[:round(len(label)*q)]);py=(y0+y1)/2
-                # Use a genuine text caret while typing; arrow returns during travel.
-                agents.append(('caret',i,px,py));continue
-            elif t<ret: px,py=x1-21,(y0+y1)/2
-            else:
-                q=ease((t-ret)/(done-ret));px,py=mix((x1-21,(y0+y1)/2),origin,q);py-=20*math.sin(math.pi*q)
-            agents.append(('arrow',i,px,py))
-    # Clip table fill to one continuous rounded outline.
-    layer.putalpha(ImageChops.multiply(layer.getchannel('A'),mask))
-    im.alpha_composite(layer)
-    d=ImageDraw.Draw(im)
-    if t>=max(.12+i*.055+.85+1.12 for i in range(8)):
-        d.rounded_rectangle((28,84,1172,352),radius=19,outline=(101,120,136),width=2)
-        d.line((29,140,1171,140),fill=(108,165,175),width=2)
-        d.line((367,85,367,351),fill=(82,97,113),width=2)
-        for y in (211,282):d.line((29,y,1171,y),fill=(75,92,105),width=2)
-    for kind,i,x,y in agents:
-        if kind=='arrow':stamp(im,sprites[i],x,y)
-        else:
-            c=PALETTE[i];d=ImageDraw.Draw(im)
-            d.line((x,y-11,x,y+11),fill=c,width=2)
-            d.line((x-4,y-11,x+4,y-11),fill=c,width=2)
-            d.line((x-4,y+11,x+4,y+11),fill=c,width=2)
+    im = Image.new("RGBA",(W,H))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((9,1,W-10,H-2),radius=24,fill=BG,outline=(49,62,76),width=2)
+    heading(im)
+    agents = []
+    for i,(name,description,stack) in enumerate(rows):
+        y = 79+i*112
+        c = accents[i]
+        local = t-i*.32
+        phase = ease(local/.9) * (1-ease((local-3.25)/.8))
+        edge = tuple(round(v) for v in mix((55,68,82),c,.55*phase))
+        d.rounded_rectangle((28,y,1172,y+100),radius=15,fill=fills[i],outline=edge,width=2)
+        d.rounded_rectangle((45,y+26,49,y+74),radius=2,fill=c)
+        d.text((68,y+48),name,font=labels,fill=c,anchor="lm")
+        d.line((395,y+17,395,y+83),fill=(68,79,94),width=2)
+        d.text((422,y+28),description,font=body,fill=(233,238,245),anchor="lm")
+        # Keep a muted guide under the typing pass so no frame loses information.
+        ty = y+68
+        d.text((422,ty),stack,font=tools,fill=(149,165,182),anchor="lm")
+        q = clamp((local-.95)/2.15)
+        shown = stack if local<0 or local>=3.1 else stack[:round(len(stack)*q)]
+        color = tuple(round(v) for v in mix(c,(149,165,182),ease(local/.92))) if 0<=local<.95 else c
+        if 0<=local<.95:
+            shown = stack
+        d.text((422,ty),shown,font=tools,fill=color,anchor="lm")
+        if 0 < local < 4.05:
+            for k in range(2):
+                start = (422,ty-10) if k else (54,y+14)
+                end = (422+tools.getlength(stack)+6,ty-10) if k else (370,y+14)
+                if local<.95:
+                    f = ease(local/.95)
+                    x,h = mix(dock,start,f)
+                    h -= 35*math.sin(math.pi*f)
+                elif local<3.1:
+                    if k:
+                        x = 425+tools.getlength(shown)
+                        d.line((x,ty-10,x,ty+14),fill=c,width=2)
+                        continue
+                    x,h = mix(start,end,ease(q))
+                    d.line((54,h,x,h),fill=c,width=2)
+                else:
+                    f = ease((local-3.1)/.95)
+                    x,h = mix(end,dock,f)
+                    h -= 54*math.sin(math.pi*f)
+                agents.append((arrows[i] if k else sprites[2*i+1],x,h))
+    for sprite,x,y in agents:
+        stamp(im,sprite,x,y)
     stamp(im,main,*dock)
     return im
 
 def main_render():
-    out=ROOT/'assets';out.mkdir(exist_ok=True)
-    final=state(99)
-    final.save(out/'my-focus-swarm-static.png')
-    # No opaque background, including around the heading and the table.
-    # Start with the dock, build immediately, and hold the complete table for 5s.
-    frames=[state(i/20) for i in range(118)]
-    durations=[50]*len(frames)
-    frames.append(final);durations.append(5000)
-    # Fade only the table contents, not the original cursor/heading.
-    blank=Image.new('RGBA',(W,H),(0,0,0,0));heading(blank)
-    for i in range(1,9):
-        frames.append(Image.blend(final,blank,i/8));durations.append(50)
-    path=out/'my-focus-swarm-v2.gif'
-    # GIF is directly supported by GitHub viewers; reserve index 255 for transparency.
-    gif=[]
-    for frame in frames:
-        alpha=frame.getchannel('A')
-        pal=frame.convert('RGB').quantize(colors=255,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE)
-        pal.paste(255,mask=alpha.point(lambda a:255 if a<96 else 0))
-        pal.info['transparency']=255
-        gif.append(pal)
-    gif[0].save(path,save_all=True,append_images=gif[1:],duration=durations,loop=0,transparency=255,disposal=2,optimize=False)
-    with Image.open(path) as check:
-        total=0;holds=[];distinct=set()
+    out = ROOT/"assets"/"my-focus-swarm-v3.webp"
+    frames = [state(-1)] + [state(i/25) for i in range(1,118)]
+    frames[0].save(out,save_all=True,append_images=frames[1:],duration=[5500]+[40]*117,
+                   loop=0,lossless=True,method=3,background=(0,0,0,0))
+    with Image.open(out) as check:
+        assert check.n_frames>110 and check.info["loop"]==0
         for i in range(check.n_frames):
-            check.seek(i);check.load();v=check.info['duration'];total+=v
-            if v>=1000:holds.append(v)
-            rgba=check.convert('RGBA')
-            assert rgba.getpixel((0,0))[3]==0 and rgba.getpixel((W-1,H-1))[3]==0
-            if i%10==0:distinct.add(rgba.tobytes())
-        assert check.size==(W,H) and check.info['loop']==0 and max(holds)>=5000 and len(distinct)>=8
-        print('Transparent GIF:',check.n_frames,'frames',total,'ms; holds',holds,'bytes',path.stat().st_size,flush=True)
-    state(3.45).save(out.parent/'focus-build-check.png')
-if __name__=='__main__':main_render()
+            check.seek(i)
+            check.load()
+            assert check.size==(W,H) and check.getpixel((0,0))[3]==0
+        print(check.n_frames, out.stat().st_size)
+
+if __name__=="__main__":
+    main_render()
