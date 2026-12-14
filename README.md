@@ -1,7 +1,8 @@
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/mtsk-studio/profile-cards/main/docs/mtsk-still-clear.webp">
-  <source type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/mtsk-mercury-v2.avif">
-  <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/mtsk-mercury-v2.webp" width="100%" alt="Silver MTSK Studio avatar and MTSK lettering.">
+  <source media="(max-width: 600px)" type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/mtsk-cursor-v1-mobile.avif">
+  <source type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/mtsk-cursor-v1.avif">
+  <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/mtsk-cursor-v1.webp" width="100%" alt="A cursor sweeps through the silver MTSK avatar and lettering, scattering them into droplets that flow back into place.">
 </picture>
 
 ## Projects
