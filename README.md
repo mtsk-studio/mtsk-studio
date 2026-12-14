@@ -1,10 +1,10 @@
-<picture>
-  <source media="(max-width: 767px)" type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/monolith-relay-mobile.avif">
-  <source type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/monolith-relay-standard.avif">
-  <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/monolith-relay-standard.webp" width="100%" alt="Monolith Relay — animated monochrome mechanical sculpture with a luminous glass core in an off-axis three-dimensional chamber.">
-</picture>
-
-I'm the developer behind **MTSK Studio**. I build Windows tools and interactive 3D scenes. In [Singularity](https://github.com/mtsk-studio/singularity-desktop), I brought the two together with a black hole that pulls your desktop icons into orbit.
+<a href="https://mtsk-studio.github.io/profile-cards/mtsk.html" title="Open the interactive Mercury header">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/mtsk-studio/profile-cards/main/docs/mtsk-still.webp">
+    <source type="image/avif" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/mtsk-mercury-v1.avif">
+    <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/mtsk-mercury-v1.webp" width="100%" alt="Silver MTSK Studio avatar and MTSK lettering. Open the interactive Mercury header.">
+  </picture>
+</a>
 
 ## Projects
 
