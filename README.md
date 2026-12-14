@@ -40,7 +40,7 @@ I'm the developer behind **MTSK Studio**. I build Windows tools and interactive 
 
 ---
 
-<img src="assets/my-focus-swarm-v3.webp" width="100%" alt="My Focus — Interactive worlds: games, procedural scenes and real-time graphics with Three.js, WebGL and GLSL. Desktop and mobile: Windows utilities with C#, .NET and Electron, Android apps with Kotlin and Jetpack Compose. Automation: Python tools, developer workflows and AI-assisted applications.">
+<img src="assets/my-focus-swarm-v4.webp" width="100%" alt="My Focus — Interactive worlds: games, procedural scenes and real-time graphics with Three.js, WebGL and GLSL. Desktop and mobile: Windows utilities with C#, .NET and Electron, Android apps with Kotlin and Jetpack Compose. Automation: Python tools, developer workflows and AI-assisted applications.">
 
 ---
 

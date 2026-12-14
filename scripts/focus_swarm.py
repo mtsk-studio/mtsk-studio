@@ -4,7 +4,7 @@ import math
 from PIL import Image,ImageDraw,ImageFont,ImageFilter,ImageChops
 
 ROOT=Path(__file__).resolve().parents[1]
-W,H=1200,426
+W,H=1216,450
 BG=(13,17,23)
 PALETTE=[(0,237,244),(160,245,55),(255,218,57),(255,151,55),(177,80,249),(250,75,171),(35,150,255),(96,231,187)]
 # Silhouette traced from the actual approved cyan cursor, including the concave rear and rounded tips.
@@ -35,9 +35,8 @@ def stamp(im,sprite,x,y):
 def heading(im):
     d=ImageDraw.Draw(im)
     d.text((89,12),'My Focus',font=font(32,True),fill=(234,239,247))
-    d.line((28,64,1172,64),fill=(43,54,66),width=1)
     stamp(im,main,*dock)
-# Each row keeps its purpose visible while two cursors trace and type the tools.
+# Two cursors build each row from the cyan dock.
 rows = [
     ("Interactive Worlds", "Games, procedural scenes and real-time graphics",
      "Three.js   /   WebGL   /   GLSL"),
@@ -49,69 +48,121 @@ rows = [
 accents = [(104,231,218), (255,202,111), (193,166,255)]
 fills = [(17,34,42), (33,31,27), (27,26,45)]
 labels, body, tools = font(27,True), font(26), font(23,True)
-arrows = [cursor(c,23) for c in accents]
 for name, description, stack in rows:
     assert labels.getlength(name)<322
     assert max(body.getlength(description), tools.getlength(stack))<745
 
 def state(t):
-    im = Image.new("RGBA",(W,H))
-    d = ImageDraw.Draw(im)
-    d.rounded_rectangle((9,1,W-10,H-2),radius=24,fill=BG,outline=(49,62,76),width=2)
+    im = Image.new("RGBA", (W,H))
     heading(im)
+    d = ImageDraw.Draw(im)
     agents = []
-    for i,(name,description,stack) in enumerate(rows):
-        y = 79+i*112
-        c = accents[i]
-        local = t-i*.32
-        phase = ease(local/.9) * (1-ease((local-3.25)/.8))
-        edge = tuple(round(v) for v in mix((55,68,82),c,.55*phase))
-        d.rounded_rectangle((28,y,1172,y+100),radius=15,fill=fills[i],outline=edge,width=2)
-        d.rounded_rectangle((45,y+26,49,y+74),radius=2,fill=c)
-        d.text((68,y+48),name,font=labels,fill=c,anchor="lm")
-        d.line((395,y+17,395,y+83),fill=(68,79,94),width=2)
-        d.text((422,y+28),description,font=body,fill=(233,238,245),anchor="lm")
-        # Keep a muted guide under the typing pass so no frame loses information.
-        ty = y+68
-        d.text((422,ty),stack,font=tools,fill=(149,165,182),anchor="lm")
-        q = clamp((local-.95)/2.15)
-        shown = stack if local<0 or local>=3.1 else stack[:round(len(stack)*q)]
-        color = tuple(round(v) for v in mix(c,(149,165,182),ease(local/.92))) if 0<=local<.95 else c
-        if 0<=local<.95:
-            shown = stack
-        d.text((422,ty),shown,font=tools,fill=color,anchor="lm")
-        if 0 < local < 4.05:
-            for k in range(2):
-                start = (422,ty-10) if k else (54,y+14)
-                end = (422+tools.getlength(stack)+6,ty-10) if k else (370,y+14)
-                if local<.95:
-                    f = ease(local/.95)
-                    x,h = mix(dock,start,f)
-                    h -= 35*math.sin(math.pi*f)
-                elif local<3.1:
-                    if k:
-                        x = 425+tools.getlength(shown)
-                        d.line((x,ty-10,x,ty+14),fill=c,width=2)
-                        continue
-                    x,h = mix(start,end,ease(q))
-                    d.line((54,h,x,h),fill=c,width=2)
-                else:
-                    f = ease((local-3.1)/.95)
-                    x,h = mix(end,dock,f)
-                    h -= 54*math.sin(math.pi*f)
-                agents.append((arrows[i] if k else sprites[2*i+1],x,h))
-    for sprite,x,y in agents:
-        stamp(im,sprite,x,y)
+    # Split the perimeter at opposite corners. The two tips meet at bottom right.
+    for k in (0,1):
+        u = t-.04*k
+        if u<=0:
+            continue
+        arc = [(34+22*math.cos(math.radians(a)),86+22*math.sin(math.radians(a)))
+               for a in range(225,179 if k else 271,-3 if k else 3)]
+        if u<.55:
+            agents.append((sprites[6+k],*mix(dock,arc[0],ease(u/.55))))
+            continue
+        q = ease((u-.55)/1.85)
+        cx,cy = (34,396) if k else (1166,86)
+        def bend(x,y,angle):
+            return x+22*math.cos(math.radians(angle)),y+22*math.sin(math.radians(angle))
+        points = arc+[bend(cx,cy,180-a if k else 270+a) for a in range(0,91,3)]
+        points += [bend(1166,396,90-a if k else a) for a in range(0,46,3)]
+        remain = q*sum(math.dist(a,b) for a,b in zip(points,points[1:]))
+        pos = points[0]
+        for target in points[1:]:
+            length = math.dist(pos,target)
+            if not length:
+                continue
+            tip = mix(pos,target,min(1,remain/length))
+            d.line((pos,tip),fill=(61,83,104),width=2)
+            pos = tip
+            remain -= length
+            if remain<=0:
+                break
+        if u<3.35:
+            f = ease((u-2.4)/.95)
+            x,h = mix(pos,dock,f)
+            agents.append((sprites[6+k],x,h-(50+k*80)*math.sin(math.pi*f)))
+    for i,(name,desc,stack) in enumerate(rows):
+        y = 79+112*i
+        for col in (0,1):
+            u = t-.18*i-.08*col-.24
+            if u<=0:
+                continue
+            sprite = sprites[2*i+col]
+            x,end = (400,1172) if col else (28,392)
+            pos = (x,y)
+            if u<.7:
+                f = ease(u/.7)
+                px,py = mix(dock,pos,f)
+                agents.append((sprite,px,py-38*math.sin(math.pi*f)))
+                continue
+            # Drag out a new cell, keeping the pointer at the expanding corner.
+            q = ease((u-.7)/1.08)
+            right,bottom = mix(pos,(end,y+100),q)
+            radius = min(14,int((bottom-y)/2))
+            edge = tuple(round(v) for v in mix(accents[i],(59,76,91),ease((u-1.78)/.4)))
+            d.rounded_rectangle((x,y,right,bottom),radius,fill=fills[i],outline=edge,width=2)
+            if u<1.78:
+                agents.append((sprite,right,bottom))
+                continue
+            lines = [(desc,body,y+28,(233,238,245),1.68),
+                     (stack,tools,y+68,accents[i],1.75)] if col else [
+                     (name,labels,y+48,accents[i],1.35)]
+            px,py = end,y+100
+            elapsed = u-1.78
+            for line,face,cy,color,duration in lines:
+                start = x+24
+                if elapsed<.42:
+                    px,py = mix((px,py),(start,cy-10),ease(elapsed/.42))
+                    break
+                elapsed -= .42
+                n = round(len(line)*clamp(elapsed/duration))
+                shown = line[:n]
+                d.text((start,cy),shown,font=face,fill=color,anchor="lm")
+                px,py = start+face.getlength(shown)+4,cy-10
+                if elapsed<duration:
+                    d.line((px,py,px,cy+14),fill=PALETTE[2*i+col],width=2)
+                    break
+                elapsed -= duration
+            else:
+                if elapsed>=.83:
+                    continue
+                f = ease(elapsed/.83)
+                px,py = mix((px,py),dock,f)
+                py -= 38*math.sin(math.pi*f)
+            agents.append((sprite,px,py))
+    for agent in agents:
+        stamp(im,*agent)
     stamp(im,main,*dock)
     return im
 
 def main_render():
-    out = ROOT/"assets"/"my-focus-swarm-v3.webp"
-    frames = [state(-1)] + [state(i/25) for i in range(1,118)]
-    frames[0].save(out,save_all=True,append_images=frames[1:],duration=[5500]+[40]*117,
-                   loop=0,lossless=True,method=3,background=(0,0,0,0))
+    out = ROOT/"assets"/"my-focus-swarm-v4.webp"
+    frames = [state(i/25) for i in range(192)]
+    assert frames[0].crop((0,60,W,H)).getbbox() is None
+    assert frames[-1].tobytes()==state(99).tobytes()
+    durations = [40]*len(frames)
+    durations[0] = 1600
+    durations[-1] = 6200
+    final = frames[-1]
+    for i in range(1,11):
+        frame = final.copy()
+        alpha = frame.getchannel("A")
+        alpha.paste(alpha.crop((0,60,W,H)).point(lambda a:round(a*(1-i/10))),(0,60))
+        frame.putalpha(alpha)
+        frames.append(frame)
+        durations.append(40)
+    frames[0].save(out,save_all=True,append_images=frames[1:],duration=durations,
+                   loop=0,lossless=True,method=2,background=(0,0,0,0))
     with Image.open(out) as check:
-        assert check.n_frames>110 and check.info["loop"]==0
+        assert check.n_frames>170 and check.info["loop"]==0
         for i in range(check.n_frames):
             check.seek(i)
             check.load()
