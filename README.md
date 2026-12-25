@@ -7,7 +7,7 @@
 
 ### 7. Joyride
 
-<img src="assets/joyride-cover-coming-soon-v1.webp" width="100%" alt="07 / MTSK Studio — Joyride, Android Skydive. Coming soon.">
+<img src="assets/joyride-cover-coming-soon-v2.webp" width="100%" alt="07 / MTSK Studio — Joyride, Android Skydive. Coming soon.">
 
 ### 6. 404
 
