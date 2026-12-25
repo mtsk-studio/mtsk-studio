@@ -5,6 +5,10 @@
 
 ## Projects
 
+### 7. Joyride
+
+<img src="assets/joyride-cover-coming-soon-v1.webp" width="100%" alt="07 / MTSK Studio — Joyride, Android Skydive. Coming soon.">
+
 ### 6. 404
 
 <a href="https://github.com/mtsk-studio/404"><img src="assets/404-cover-animated-v3.webp" width="100%" alt="404 - Not Found, Reimagined. Animated Neon Void sculpture with rotating gyroscope."></a>
