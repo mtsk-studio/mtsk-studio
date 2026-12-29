@@ -14,10 +14,7 @@
 ### 8. 3D Models
 
 <a href="https://github.com/mtsk-studio/3D-Models">
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/3d-models-cover-v1.png">
-  <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/3d-models-cover-v1.webp" width="100%" alt="08 / MTSK Studio — 3D Models. PIP-01 waves between a retro computer and an instant camera. Free GLB models for personal and commercial use.">
-</picture>
+  <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/3d-models-cover-v2.webp" width="100%" alt="08 / MTSK Studio — 3D Models. PIP-01 waves and poses as a retro computer and an instant camera rotate. Free GLB models for personal and commercial use.">
 </a>
 
 ### 7. Joyride
