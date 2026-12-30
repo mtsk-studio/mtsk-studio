@@ -8,7 +8,7 @@
 ### 10. Yard Shift
 
 <a href="https://github.com/mtsk-studio/Yard-Shift">
-  <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/yard-shift-cover-v1.webp" width="100%" alt="10 / MTSK Studio — Yard Shift. A TITAN T30 lifts a pallet in a warehouse. Operate 48 machines across 232 drills.">
+  <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/yard-shift-cover-v2.webp" width="100%" alt="10 / MTSK Studio — Yard Shift. A TITAN T30 approaches, lifts and carries a pallet through the warehouse.">
 </a>
 
 ### 9. Undavell
@@ -25,7 +25,9 @@
 
 ### 7. Joyride
 
-<img src="assets/joyride-cover-coming-soon-v2.webp" width="100%" alt="07 / MTSK Studio — Joyride, Android Skydive. Coming soon.">
+<a href="https://github.com/mtsk-studio/Joyride" title="Joyride · Private repository">
+  <img src="assets/joyride-cover-coming-soon-v2.webp" width="100%" alt="07 / MTSK Studio — Joyride, Android Skydive. Coming soon. Private repository.">
+</a>
 
 ### 6. 404
 
