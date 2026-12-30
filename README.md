@@ -5,6 +5,12 @@
 
 ## Projects
 
+### 10. Yard Shift
+
+<a href="https://github.com/mtsk-studio/Yard-Shift">
+  <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/yard-shift-cover-v1.webp" width="100%" alt="10 / MTSK Studio — Yard Shift. A TITAN T30 lifts a pallet in a warehouse. Operate 48 machines across 232 drills.">
+</a>
+
 ### 9. Undavell
 
 <a href="https://github.com/mtsk-studio/undavell">
