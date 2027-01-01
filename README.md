@@ -8,7 +8,7 @@
 ### 10. Yard Shift
 
 <a href="https://github.com/mtsk-studio/Yard-Shift">
-  <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/yard-shift-cover-v2.webp" width="100%" alt="10 / MTSK Studio — Yard Shift. A TITAN T30 approaches, lifts and carries a pallet through the warehouse.">
+  <img src="https://raw.githubusercontent.com/mtsk-studio/mtsk-studio/main/assets/yard-shift-cover-v3.webp" width="100%" alt="10 / MTSK Studio — Yard Shift. Operate 50 machines across 1,120 drills. A TITAN T30 picks up a pallet and carries it down a warehouse aisle.">
 </a>
 
 ### 9. Undavell
